@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 27
-- **Last Active**: 2026-11-27
+- **Total Sessions**: 28
+- **Last Active**: 2026-11-28
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~814 | Active |
+| `journal-1.md` | ~836 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 28 | 2026-11-28 | 页脚浏览区块对齐参考站收尾：条目路径路由 + 占位页 + 提交 | `1ee61dc` | `main` |
 | 27 | 2026-11-27 | SkillCard 视觉对齐参考站收尾 + 提交 | `306864f`, `e8e1f86` | `main` |
 | 21 | 2026-11-25 | skills 详情页数据模型重构 + 表单按输出类型动态分节 | `51a86e7`, `5854a77` | `main` |
 | 20 | 2026-11-24 | Modal 弹窗组件下沉 packages/ui + skills-web 表单弹窗消费改造 | `f51fa30`, `538b57b` | `main` |

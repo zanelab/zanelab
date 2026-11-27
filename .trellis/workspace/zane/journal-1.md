@@ -812,3 +812,25 @@ menus.skills 键消费方追查：iam 0004/0007 种子均未给 skills app 节�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 28: 页脚浏览区块对齐参考站收尾：条目路径路由 + 占位页 + 提交
+<!-- trellis-session: v=2 fp=488d4835af815b42 -->
+
+**Date**: 2026-11-28
+**Task**: 页脚浏览区块对齐参考站收尾：条目路径路由 + 占位页 + 提交
+**Branch**: `main`
+
+### Summary
+
+上会话遗留视觉实现（宫格/大卡/图标采集）基础上补齐 R5 条目路由：output/role/agent 三组 :slug 路径路由（英文 slug 对齐参考站）+ 通用占位页 BrowsePlaceholderPage（coming-soon + 返回市场，skills.placeholder.* 双语键）；role 卡只渲染有插画的 6 项（电商卖家/研究人员删除，映射表即白名单）；卡头 viewAll 计数改 AGENT_CATALOG.length（33，口径=目的地）；列表 key 从 i18n 标签迁到路由 slug（用户质疑驱动，spec 沉淀约定）；顺手修复：删过时「Agent 目录」工具栏入口测试与失效 agentDir 语言包键（用户已删该入口）、prettier 格式、viewAll 口径。验证 167/167、tsc/oxlint/prettier 全绿，浏览器实测 17 链接 href、占位路由 15 slug + 未知兜底、明暗主题截图（browse-routed2/browse-dark.png）。遗留：筛选视图本体后续任务实现。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1ee61dc` | feat(@zanelab/skills-web): 页脚浏览区块对齐参考站——条目路径路由 + 图标本地采集 + 占位页 |
+
+### Status
+
+[OK] **Completed**
