@@ -158,6 +158,30 @@ return <div id={containerId} style={{ width: '100%', height: '100%' }} />;
 - 本地页面用 `lazy(() => import('../pages/${componentPath}'))` 包裹 `<Suspense>`，fallback 用 daisyUI `loading`：`<span className="loading loading-spinner loading-lg" />`（§7.1）。
 - 兜底路由由动态路由生成追加：`config.route.forbiddenPath`、404 兜底 `*`，首页 `'/'` 重定向 `config.route.homePath`（§7.1）。
 
+### Convention: 列表 key 用稳定契约身份，不用展示文案（11-28 实测）
+
+**What**：`.map()` 渲染列表时，`key` 取该条目的**稳定契约身份**——路由 slug、
+数据键、数据库 id；绝不用 i18n 展示标签（`entry.title` / `item.label`）或数组下标。
+
+**Why**：展示标签是 i18n 文案，改文案 = 全列表重挂载（丢焦点/动画/滚动位置）；
+数据键可能是中文实现细节（如 FILTER_GROUPS 的 `'设计师'`），slug 才是对外路由契约。
+11-27-skills-browse-section-align 中条目路由化后，key 从 `entry.title` 迁移到
+`output/${slug}` 的 slug，正是这个差异的实例。
+
+**Example**：
+
+```tsx
+// Good：slug 是路由契约（/output/:slug），唯一且稳定
+{entries.map((e) => <Link key={SLUG_MAP[e.value].slug} to={`output/${SLUG_MAP[e.value].slug}`}>...)}
+
+// Bad：title 是 i18n 文案，改文案即重挂载
+{entries.map((e) => <Link key={e.title} ...>)}
+```
+
+**Related**：条目路由 + 占位页模式见
+`apps/skills-web/src/pages/marketplace/footer/browse-section.tsx`（映射表导出供
+测试同源断言，防路由测试清单与映射表漂移）。
+
 ## 弹层：受控开合的四相位与焦点归还（11-16-marketplace-toolbar 实测）
 
 daisyUI `dropdown` / `modal` 用**受控**开合（本项目不用 `<details>`：条目点击后要程序化关闭）。

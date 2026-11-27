@@ -13,8 +13,7 @@
       "srTitle": "Agent Skills Marketplace",
       "loading": "Loading…",
       "retry": "Retry",
-      "loadError": "Failed to load Skills. Please retry.",
-      "agentDir": "Agent directory"
+      "loadError": "Failed to load Skills. Please retry."
     },
     "toolbar": {
       "category": "Categories",
@@ -187,29 +186,30 @@
       },
       "browse": {
         "title": "Browse the Skills library",
-        "description": "Browse ready-made Skills by the output type you need, the Coding Agent you use, or your role.",
+        "description": "Explore ready-to-run Skills by the output you need, the coding agent you use, or your role.",
         "entries": {
           "slides": {
-            "title": "Slides & presentations",
-            "description": "Fundraising decks, classroom teaching, and reports"
+            "title": "Slides and PPT",
+            "description": "Pitch decks, keynotes & reports"
           },
           "web": {
-            "title": "Web & front-end design",
-            "description": "Landing pages, product UI, and portfolios"
+            "title": "Websites and frontend design",
+            "description": "Landing pages, SaaS UI & portfolios"
           },
           "video": {
-            "title": "Video & motion graphics",
-            "description": "Product promos and voiceover scripts"
+            "title": "Videos and motion graphics",
+            "description": "Launch trailers & kinetic explainers"
           },
           "image": {
-            "title": "Image & visual generation",
-            "description": "Brand illustrations, posters, and social cards"
+            "title": "Image generation",
+            "description": "Editorial illustrations, posters & cards"
           }
         },
         "cards": {
           "agent": {
             "heading": "By Coding Agent",
-            "sublabel": "Agents that support SKILL.md"
+            "viewAll": "All {{count}} agents",
+            "allAgents": "Every agent that reads SKILL.md"
           },
           "role": {
             "heading": "By role"
@@ -318,6 +318,12 @@
           }
         }
       }
+    },
+    "placeholder": {
+      "badge": "Coming soon",
+      "title": "This filtered view is on its way",
+      "description": "A dedicated view for browsing Skills by output type, role, or coding agent isn't live yet — head back to the marketplace for now.",
+      "backToMarket": "Back to the Agent Skills marketplace"
     }
   }
 }

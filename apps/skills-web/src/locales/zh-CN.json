@@ -13,8 +13,7 @@
       "srTitle": "Agent Skills 市场",
       "loading": "加载中…",
       "retry": "重试",
-      "loadError": "加载失败，请重试",
-      "agentDir": "Agent 目录"
+      "loadError": "加载失败，请重试"
     },
     "toolbar": {
       "category": "分类",
@@ -187,29 +186,30 @@
       },
       "browse": {
         "title": "浏览 Agent Skills 库",
-        "description": "按你需要的输出类型、你正在使用的 Coding Agent 或你的角色浏览现成 Skills。",
+        "description": "按你需要的成品类型、你正在使用的 Coding Agent 或你的角色浏览现成 Skills。",
         "entries": {
           "slides": {
-            "title": "幻灯片与演示",
-            "description": "融资路演、课堂教学与汇报"
+            "title": "PPT 与演示文稿",
+            "description": "融资演讲、发布会与汇报"
           },
           "web": {
-            "title": "网页与前端设计",
+            "title": "网站与前端设计",
             "description": "落地页、产品界面与作品集"
           },
           "video": {
             "title": "视频与动态图形",
-            "description": "产品宣传片与口播脚本"
+            "description": "产品宣传片与动态解说视频"
           },
           "image": {
             "title": "图片与视觉生成",
-            "description": "品牌插画、海报与社交卡片"
+            "description": "社论插画、海报与社交卡片"
           }
         },
         "cards": {
           "agent": {
             "heading": "按 Coding Agent",
-            "sublabel": "支持 SKILL.md 的 Agent"
+            "viewAll": "全部 {{count}} 个 agent",
+            "allAgents": "所有支持 SKILL.md 的 agent"
           },
           "role": {
             "heading": "按职业角色"
@@ -318,6 +318,12 @@
           }
         }
       }
+    },
+    "placeholder": {
+      "badge": "敬请期待",
+      "title": "该筛选视图正在路上",
+      "description": "按输出类型、职业角色或 Coding Agent 浏览 Skills 的专属视图还没上线——先回市场页逛逛全部 Skills。",
+      "backToMarket": "返回 Agent Skills 市场"
     }
   }
 }

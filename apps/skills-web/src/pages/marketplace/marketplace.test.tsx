@@ -752,12 +752,45 @@ describe('MarketplacePage —— 页脚营销区', () => {
     expect(within(promo).getByText('10 个 Agent')).toBeInTheDocument();
   });
 
-  it('纯展示（B3）：页脚内无链接、无按钮、无可聚焦元素', async () => {
+  it('浏览区块（11-27 对齐参考站）：条目路径路由 + 图标走本地资源；其余两段无链接', async () => {
     const { container } = await renderPage();
     const promo = promoSection();
-    expect(promo.querySelector('a')).toBeNull();
+    // B3 契约修订（11-27-skills-browse-section-align R5）：浏览区块条目是
+    // 导航入口（路径路由）——四宫格 4 链接 + agent 卡（5 条目 + 汇总 + 卡头
+    // viewAll）7 链接 + role 卡 6 链接（有采集插画的 6 项，11-28 用户决策）= 17 个 <a>
+    const links = [...promo.querySelectorAll('a')];
+    expect(links).toHaveLength(17);
+    // 全部是应用内相对路径（output/role/agent 三组 + agent 目录页），无外链；
+    // MemoryRouter 在 / 下解析出前导斜杠（BrowserRouter basename 同理），可带可不带
+    links.forEach((a) =>
+      expect(a.getAttribute('href')).toMatch(/^\/?(output|role|agent)(\/|$)/),
+    );
+    const hrefs = links.map((a) => a.getAttribute('href'));
+    // 宫格 → output/:slug（4）；agent 条目 → agent/:slug（5）+ 汇总/卡头 → agent 目录页
+    [
+      '/output/slides',
+      '/output/web',
+      '/output/video',
+      '/output/image',
+      '/agent/claude-code',
+      '/agent/codex',
+      '/agent/cursor',
+      '/agent/openclaw',
+      '/agent/antigravity',
+      '/agent',
+    ].forEach((h) => expect(hrefs).toContain(h));
+    // role 条目 → role/:slug（参考站同款 6 项）
+    [
+      '/role/designer',
+      '/role/marketer',
+      '/role/founder',
+      '/role/content-creator',
+      '/role/consultant',
+      '/role/educator',
+    ].forEach((h) => expect(hrefs).toContain(h));
     expect(promo.querySelector('button')).toBeNull();
-    expect(promo.querySelectorAll('[tabindex]').length).toBe(0);
+    // 图标本地化：无外链图标引用（采集到 src/assets/browse/）
+    expect(promo.querySelector('img[src^="http"]')).toBeNull();
     // 页面其余部分不受影响：上传按钮等仍正常存在
     expect(container).toBeTruthy();
   });

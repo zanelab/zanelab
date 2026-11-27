@@ -13,7 +13,12 @@
  */
 
 import type { TFunction } from 'i18next';
-import { AGENT_LABEL, FILTER_GROUPS, type SkillItem } from '../data';
+import {
+  AGENT_LABEL,
+  FILTER_GROUPS,
+  type OutputType,
+  type SkillItem,
+} from '../data';
 
 /** 第 1 段派生计数（skillsApi.list() 的入参派生，11-23-skills-crud-mock：
  *  数字随拉取数据走，不再模块顶层落静态种子——「模块顶层不落数据」同款约束）。 */
@@ -35,12 +40,15 @@ export interface BrowseEntry {
   icon: string;
   title: string;
   description: string;
+  /** 宫格入口的筛选值（'幻灯片' 等数据键，Link 查询参数用）——与 FILTER_GROUPS
+   *  output 组同值域；icon 字段保留（11-27 起真实图标经 browse-icons.ts 映射） */
+  outputValue: OutputType;
 }
 
 export interface BrowseCard {
   heading: string;
-  /** 条目主标签；第二行为副题（可空），纯展示 */
-  items: Array<{ label: string; sublabel?: string }>;
+  /** 条目主标签；role 条目附 roleValue（数据键，Link 查询参数用） */
+  items: Array<{ label: string; sublabel?: string; roleValue?: string }>;
 }
 
 export interface FaqItem {
@@ -90,7 +98,9 @@ export function overviewSection(
   };
 }
 
-/** 第 2 段：浏览 Agent Skills 库 */
+/** 第 2 段：浏览 Agent Skills 库。
+ *  agent 卡条目由组件直接消费 AGENT_CATALOG（含图标文件名，content.ts 不重复）；
+ *  宫格 entries 的 outputValue 与 output 组值域同源（OutputType 契约）。 */
 export function browseSection(t: TFunction) {
   return {
     title: t('skills.footer.browse.title'),
@@ -98,21 +108,25 @@ export function browseSection(t: TFunction) {
     entries: [
       {
         icon: 'presentation',
+        outputValue: '幻灯片' satisfies OutputType,
         title: t('skills.footer.browse.entries.slides.title'),
         description: t('skills.footer.browse.entries.slides.description'),
       },
       {
         icon: 'monitor',
+        outputValue: '网页' satisfies OutputType,
         title: t('skills.footer.browse.entries.web.title'),
         description: t('skills.footer.browse.entries.web.description'),
       },
       {
         icon: 'video',
+        outputValue: '视频' satisfies OutputType,
         title: t('skills.footer.browse.entries.video.title'),
         description: t('skills.footer.browse.entries.video.description'),
       },
       {
         icon: 'photo',
+        outputValue: '图像' satisfies OutputType,
         title: t('skills.footer.browse.entries.image.title'),
         description: t('skills.footer.browse.entries.image.description'),
       },
@@ -120,22 +134,20 @@ export function browseSection(t: TFunction) {
     cards: [
       {
         heading: t('skills.footer.browse.cards.agent.heading'),
-        // 标签 = AGENT_LABEL 全称（单一事实源；品牌名不翻译）；参考站的
-        // "所有支持 SKILL.md 的 agent" 汇总条目是外链，不实现
-        items: Object.values(AGENT_LABEL).map((label) => ({
-          label,
-          sublabel: t('skills.footer.browse.cards.agent.sublabel'),
-        })),
+        // 条目在组件里从 AGENT_CATALOG 取（含图标）；此卡 items 不再承载——
+        // 保留 heading 供卡头与「全部 N 个 agent」链接渲染
+        items: [],
       },
       {
         heading: t('skills.footer.browse.cards.role.heading'),
         // 值域复用 FILTER_GROUPS 的 role 组选项，不新造
-        // （label 渲染期解析：role 组中文值是数据键，走 skills.option.role.* 译文）
+        // （label 渲染期解析：role 组中文值是数据键，走 skills.option.role.* 译文；
+        //  roleValue = 数据键原值，Link 查询参数用）
         items: (
           FILTER_GROUPS.find((group) => group.id === 'role')?.options ?? []
         ).map((option) => ({
           label: t(`skills.option.role.${option.value}`),
-          sublabel: undefined,
+          roleValue: option.value,
         })),
       },
     ] satisfies BrowseCard[],

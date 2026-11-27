@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -85,6 +91,64 @@ describe('Agent 目录页 —— 路由与渲染', () => {
         name: '每个 AI agent 都能用的 Agent Skills',
       }),
     ).toBeInTheDocument();
+  });
+
+  it(
+    '浏览区块条目路由（11-27-skills-browse-section-align R5/AC7）：' +
+      'output/role/agent/:slug 落占位页，静态 /agent 不被动态段吞掉',
+    async () => {
+      // 15 个英文 slug 全覆盖（4 宫格 + 6 role + 5 agent）+ 未知 slug 兜底
+      const slugs: Array<[string, string]> = [
+        ['output/slides', 'output'],
+        ['output/web', 'output'],
+        ['output/video', 'output'],
+        ['output/image', 'output'],
+        ['role/designer', 'role'],
+        ['role/marketer', 'role'],
+        ['role/founder', 'role'],
+        ['role/content-creator', 'role'],
+        ['role/consultant', 'role'],
+        ['role/educator', 'role'],
+        ['agent/claude-code', 'agent'],
+        ['agent/codex', 'agent'],
+        ['agent/cursor', 'agent'],
+        ['agent/openclaw', 'agent'],
+        ['agent/antigravity', 'agent'],
+        ['output/nonexistent', 'unknown'],
+      ];
+      for (const [path] of slugs) {
+        cleanup();
+        render(
+          <MemoryRouter initialEntries={[`/${path}`]}>
+            <App />
+          </MemoryRouter>,
+        );
+        expect(
+          screen.getByRole('heading', { level: 1, name: '该筛选视图正在路上' }),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByRole('link', { name: '返回 Agent Skills 市场' }),
+        ).toHaveAttribute('href', '/');
+      }
+    },
+  );
+
+  it('占位页 slug 覆盖与 BrowseSection 输出一致（映射表同源断言）', async () => {
+    // 防漂移：路由测试的 slug 清单 = 组件映射表键集（11-28 用户决策：
+    // role 卡只渲染有插画的 6 项）。映射表改动会在此处显式失败提醒同步。
+    const { ENTRY_ICON_FILE, ROLE_ICON_FILE, AGENT_ITEMS } =
+      await import('../marketplace/footer/browse-section');
+    expect(ENTRY_ICON_FILE['幻灯片'].slug).toBe('slides');
+    expect(ROLE_ICON_FILE).toHaveProperty('设计师');
+    expect(ROLE_ICON_FILE).not.toHaveProperty('电商卖家');
+    expect(ROLE_ICON_FILE).not.toHaveProperty('研究人员');
+    expect(AGENT_ITEMS.map((a) => a.slug)).toEqual([
+      'claude-code',
+      'codex',
+      'cursor',
+      'openclaw',
+      'antigravity',
+    ]);
   });
 
   it('六区块齐全：横条/卡片区/对比表/FAQ/介绍段', async () => {
@@ -185,22 +249,6 @@ describe('Agent 目录页 —— 路由与渲染', () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText('安装提示词').length).toBeGreaterThan(0);
     void i18n;
-  });
-});
-
-describe('Agent 目录页 —— marketplace 入口', () => {
-  it('工具栏有「Agent 目录」链接指向 agent 目录页', async () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <App />
-      </MemoryRouter>,
-    );
-    await waitFor(() => {
-      expect(screen.getByRole('link', { name: 'Agent 目录' })).toHaveAttribute(
-        'href',
-        'agent',
-      );
-    });
   });
 });
 

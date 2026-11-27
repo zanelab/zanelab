@@ -1,4 +1,5 @@
 import { fileURLToPath, URL } from 'node:url';
+import { loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
@@ -31,52 +32,67 @@ function inlineModuleScriptsToDynamicImport(): Plugin {
 
 // 与 home-web/iam-web 同款脚手架：qiankun('skills', useDevMode) + 独立态
 // tailwind 编译（src/index.css，集成态样式由宿主注入）。
-export default defineConfig({
-  // **相对 base**：qiankun 集成态下子应用 HTML 由宿主 import-html-entry 拉取，
-  // 绝对路径（默认 '/'）会命中宿主 origin → 子应用自己的 assets 404。
-  //
-  // 资源 URL 经 `new URL(asset, import.meta.url)` 生成（src/assets/ 下的
-  // import 资源，Vite 默认产物形态）——相对 base 让它相对**当前 JS 模块**
-  // 解析：集成态 JS 由 qiankun 从子应用服务器加载 → import.meta.url 指向
-  // 子应用 origin → 图标落在子应用自己的 assets/，不误命中宿主。
-  base: './',
-  plugins: [
-    react(),
-    tailwindcss(),
-    qiankun('skills', { useDevMode: true }),
-    inlineModuleScriptsToDynamicImport(),
-  ],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
-  },
-  server: {
-    host: '0.0.0.0',
-    port: 8084,
-    strictPort: true,
-    allowedHosts: true,
+export default defineConfig(({ mode }) => {
+  // 与 portal-web 同法读取：shell 变量优先于 .env 文件；仅 dev 生效。
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const proxyTarget =
+    process.env.VITE_PROXY_TARGET || env.VITE_PROXY_TARGET || '';
 
-    cors: true,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+      qiankun('skills', { useDevMode: true }),
+      inlineModuleScriptsToDynamicImport(),
+    ],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
     },
-  },
-  preview: {
-    host: '0.0.0.0',
-    port: 8084,
-    strictPort: true,
-    cors: true,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-    },
-  },
+    server: {
+      host: '0.0.0.0',
+      port: 8084,
+      strictPort: true,
+      allowedHosts: true,
 
-  // vitest（配置对齐 iam-web）：jsdom 环境只测页面组件与纯函数，不测 main.tsx
-  // （qiankun 入口在 jsdom 下与 vite-plugin-qiankun 的 window 注入冲突）。
-  test: {
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
-  },
+      cors: true,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+      },
+
+      proxy: {
+        ...(proxyTarget
+          ? {
+              '/functions/v1': {
+                target: proxyTarget,
+                changeOrigin: true,
+                secure: false,
+              },
+            }
+          : {}),
+        '/icons/pack.json': {
+          target: 'http://localhost:5173',
+          changeOrigin: true,
+        },
+      },
+    },
+    preview: {
+      host: '0.0.0.0',
+      port: 8084,
+      strictPort: true,
+      cors: true,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+      },
+    },
+
+    // vitest（配置对齐 iam-web）：jsdom 环境只测页面组件与纯函数，不测 main.tsx
+    // （qiankun 入口在 jsdom 下与 vite-plugin-qiankun 的 window 注入冲突）。
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['./src/test/setup.ts'],
+      include: ['src/**/*.test.{ts,tsx}'],
+    },
+  };
 });
