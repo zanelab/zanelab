@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 28
-- **Last Active**: 2026-11-28
+- **Total Sessions**: 30
+- **Last Active**: 2026-11-29
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~836 | Active |
+| `journal-1.md` | ~922 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 30 | 2026-11-29 | skills 详情页与筛选视图：冒烟修复 + spec 沉淀 + 提交 | `0ce54e4`, `16e5f8f` | `main` |
 | 28 | 2026-11-28 | 页脚浏览区块对齐参考站收尾：条目路径路由 + 占位页 + 提交 | `1ee61dc` | `main` |
 | 27 | 2026-11-27 | SkillCard 视觉对齐参考站收尾 + 提交 | `306864f`, `e8e1f86` | `main` |
 | 21 | 2026-11-25 | skills 详情页数据模型重构 + 表单按输出类型动态分节 | `51a86e7`, `5854a77` | `main` |

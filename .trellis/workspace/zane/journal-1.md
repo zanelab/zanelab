@@ -897,3 +897,26 @@ spec 沉淀。Phase 3.4 待用户确认后提交。
 ### Status
 
 [OK] **Completed**
+
+
+## Session 30: skills 详情页与筛选视图：冒烟修复 + spec 沉淀 + 提交
+<!-- trellis-session: v=2 fp=1891ccd30eceab26 -->
+
+**Date**: 2026-11-29
+**Task**: skills 详情页与筛选视图：冒烟修复 + spec 沉淀 + 提交
+**Branch**: `main`
+
+### Summary
+
+接续 11-28 实施（代码已落地未走完流程）：lint/188 测试/build 全绿 → 勾清单 → 浏览器冒烟。冒烟暴露 lint 与单测都抓不到的缺陷：分类视图「清除筛选」后筛选残留、分类页间串筛选——根因是原实现依据「换路由会重挂载 MarketplacePage」的错误前提（同一 element 复用组件实例，useState 初值只在首次生效）。修复 = preset 变化时显式同步 active（preset 按 kind/slug memo 化），并补 5 例回归测试（反向验证：撤掉修复即 2 例失败）。spec 沉淀 3 条：路由参数驱动的 state 不指望重挂载、slug 映射单一事实源（反查表派生）、内容页按区块可选组织。修复过程另有发现：:8084 dev server 是 VITE_USE_MOCK=false 直连 Supabase，价格三分支需另起 mock server 复验；mock 种子实为 id=11/12（计划文档记的 id=2/3 已过时）。两个 commit：feat(@zanelab/skills-web) + chore(任务归档/spec/journal)。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0ce54e4` | feat(@zanelab/skills-web): skill 详情页 + output/role/agent 筛选视图 |
+| `16e5f8f` | chore: 11-28 任务归档 + 前端规范沉淀（路由参数驱动的 state、slug 映射单一事实源） |
+
+### Status
+
+[OK] **Completed**
