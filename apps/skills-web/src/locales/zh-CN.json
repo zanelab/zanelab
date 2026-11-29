@@ -13,7 +13,11 @@
       "srTitle": "Agent Skills 市场",
       "loading": "加载中…",
       "retry": "重试",
-      "loadError": "加载失败，请重试"
+      "loadError": "加载失败，请重试",
+      "preset": {
+        "label": "当前分类",
+        "clear": "清除筛选，查看全部"
+      }
     },
     "toolbar": {
       "category": "分类",
@@ -319,11 +323,85 @@
         }
       }
     },
-    "placeholder": {
-      "badge": "敬请期待",
-      "title": "该筛选视图正在路上",
-      "description": "按输出类型、职业角色或 Coding Agent 浏览 Skills 的专属视图还没上线——先回市场页逛逛全部 Skills。",
-      "backToMarket": "返回 Agent Skills 市场"
+    "tag": {
+      "task": {
+        "build-landing-page": "制作落地页",
+        "build-product-site": "制作品牌官网",
+        "create-social-brand-video": "制作品牌社媒短片",
+        "create-explainer-video": "制作讲解视频"
+      },
+      "highlight": {
+        "style-locked": "风格锁定",
+        "editable-output": "成果可编辑",
+        "conversion-focused": "转化导向"
+      },
+      "scenario": {
+        "web-design": "网页设计",
+        "product-launch": "产品发布",
+        "social-media": "社交媒体"
+      }
+    },
+    "detail": {
+      "breadcrumbHome": "Skills",
+      "sectionPreview": "效果预览",
+      "sectionSimilar": "相似 Skill",
+      "sectionGet": "你将获得",
+      "sectionGoodFit": "适合",
+      "sectionNotFor": "不适合",
+      "sectionAbout": "关于此 Skill",
+      "sectionReviews": "用户评价",
+      "youSay": "你说",
+      "prepare": "开始前需要准备什么",
+      "requirements": {
+        "bring": "你需要提供",
+        "dependencies": "依赖项",
+        "outsideCosts": "外部成本",
+        "lastTested": "最近实测"
+      },
+      "expand": "展开全文",
+      "collapse": "收起",
+      "pickBadge": "Skillry 推荐",
+      "popular": "热门",
+      "stats": {
+        "rating": "评分",
+        "ratingCount": "{{count}} 个评分",
+        "downloads": "{{count}} 次下载",
+        "likes": "{{count}} 次喜欢",
+        "bookmarks": "{{count}} 次收藏"
+      },
+      "price": {
+        "free": "免费",
+        "buy": "立即购买",
+        "buyNotAvailable": "购买功能未接入",
+        "requiresKey": "需要 API Key"
+      },
+      "install": "在 Agent 中安装",
+      "installNotAvailable": "安装指引未接入",
+      "downloadZip": "下载 ZIP",
+      "zipUnavailable": "暂无可下载的技能包",
+      "pickedByRoles": "最常被这些职业选择",
+      "worksWith": {
+        "runsOn": "运行于",
+        "generates": "生成模型",
+        "tools": "使用工具"
+      },
+      "updated": "更新于 {{date}}",
+      "reviewsNone": "还没有评价。",
+      "reviewsInvite": "用过这个 Skill？来打第一个分吧。",
+      "ratingMissing": "暂无评分",
+      "notFound": {
+        "title": "没有找到这个 Skill",
+        "back": "返回 Agent Skills 市场"
+      },
+      "loading": "加载中…",
+      "loadError": "加载失败，请重试",
+      "retry": "重试",
+      "media": {
+        "image": "图片",
+        "video": "视频"
+      },
+      "like": "喜欢 {{title}}",
+      "bookmark": "收藏 {{title}}"
     }
   }
 }

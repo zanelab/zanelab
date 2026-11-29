@@ -13,7 +13,11 @@
       "srTitle": "Agent Skills Marketplace",
       "loading": "Loading…",
       "retry": "Retry",
-      "loadError": "Failed to load Skills. Please retry."
+      "loadError": "Failed to load Skills. Please retry.",
+      "preset": {
+        "label": "Current category",
+        "clear": "Clear and view all"
+      }
     },
     "toolbar": {
       "category": "Categories",
@@ -319,11 +323,85 @@
         }
       }
     },
-    "placeholder": {
-      "badge": "Coming soon",
-      "title": "This filtered view is on its way",
-      "description": "A dedicated view for browsing Skills by output type, role, or coding agent isn't live yet — head back to the marketplace for now.",
-      "backToMarket": "Back to the Agent Skills marketplace"
+    "tag": {
+      "task": {
+        "build-landing-page": "Build a landing page",
+        "build-product-site": "Build a product site",
+        "create-social-brand-video": "Create a social brand video",
+        "create-explainer-video": "Create an explainer video"
+      },
+      "highlight": {
+        "style-locked": "Style-locked",
+        "editable-output": "Editable output",
+        "conversion-focused": "Conversion-focused"
+      },
+      "scenario": {
+        "web-design": "Web design",
+        "product-launch": "Product launch",
+        "social-media": "Social media"
+      }
+    },
+    "detail": {
+      "breadcrumbHome": "Skills",
+      "sectionPreview": "Preview",
+      "sectionSimilar": "Similar Skills",
+      "sectionGet": "What you get",
+      "sectionGoodFit": "Good fit",
+      "sectionNotFor": "Not for",
+      "sectionAbout": "About this Skill",
+      "sectionReviews": "Reviews",
+      "youSay": "You say",
+      "prepare": "What you need before you start",
+      "requirements": {
+        "bring": "You bring",
+        "dependencies": "Dependencies",
+        "outsideCosts": "Outside costs",
+        "lastTested": "Last tested"
+      },
+      "expand": "Show more",
+      "collapse": "Show less",
+      "pickBadge": "Skillry Pick",
+      "popular": "Popular",
+      "stats": {
+        "rating": "Rating",
+        "ratingCount": "{{count}} rating(s)",
+        "downloads": "{{count}} downloads",
+        "likes": "{{count}} likes",
+        "bookmarks": "{{count}} bookmarks"
+      },
+      "price": {
+        "free": "Free",
+        "buy": "Buy now",
+        "buyNotAvailable": "Purchases are not available yet",
+        "requiresKey": "Requires an API key"
+      },
+      "install": "Install in your agent",
+      "installNotAvailable": "Install guides are not available yet",
+      "downloadZip": "Download ZIP",
+      "zipUnavailable": "No skill package available yet",
+      "pickedByRoles": "Most chosen by these roles",
+      "worksWith": {
+        "runsOn": "Runs in",
+        "generates": "Generates with",
+        "tools": "Uses tools"
+      },
+      "updated": "Updated {{date}}",
+      "reviewsNone": "No reviews yet.",
+      "reviewsInvite": "Used this Skill? Be the first to rate it.",
+      "ratingMissing": "Not rated yet",
+      "notFound": {
+        "title": "Skill not found",
+        "back": "Back to the Agent Skills marketplace"
+      },
+      "loading": "Loading…",
+      "loadError": "Failed to load, try again",
+      "retry": "Retry",
+      "media": {
+        "image": "Image",
+        "video": "Video"
+      },
+      "like": "Like {{title}}",
+      "bookmark": "Bookmark {{title}}"
     }
   }
 }

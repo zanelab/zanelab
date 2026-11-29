@@ -94,45 +94,47 @@ describe('Agent 目录页 —— 路由与渲染', () => {
   });
 
   it(
-    '浏览区块条目路由（11-27-skills-browse-section-align R5/AC7）：' +
-      'output/role/agent/:slug 落占位页，静态 /agent 不被动态段吞掉',
+    '分类筛选视图路由（11-28-skills-detail-and-filter-views R3）：' +
+      'output/role/agent/:slug 落市场页 + 预置筛选，静态 /agent 不被动态段吞掉',
     async () => {
-      // 15 个英文 slug 全覆盖（4 宫格 + 6 role + 5 agent）+ 未知 slug 兜底
-      const slugs: Array<[string, string]> = [
-        ['output/slides', 'output'],
-        ['output/web', 'output'],
-        ['output/video', 'output'],
-        ['output/image', 'output'],
-        ['role/designer', 'role'],
-        ['role/marketer', 'role'],
-        ['role/founder', 'role'],
-        ['role/content-creator', 'role'],
-        ['role/consultant', 'role'],
-        ['role/educator', 'role'],
-        ['agent/claude-code', 'agent'],
-        ['agent/codex', 'agent'],
-        ['agent/cursor', 'agent'],
-        ['agent/openclaw', 'agent'],
-        ['agent/antigravity', 'agent'],
-        ['output/nonexistent', 'unknown'],
+      // D6：分类视图 = 市场页整页 + 预置筛选。15 个 slug 的**反查**由
+      // use-preset-filters.test.ts 的纯函数用例覆盖（全量、快）；此处只做
+      // 代表性路由的集成断言（页面确实落市场页整页 + 说明条出现）。
+      // 断言锚点：说明条「当前分类 + 筛选值」出现 = 预置生效；市场页计数徽章
+      // 「14 个 Skills」 = 落的是市场页整页。
+      const cases: Array<[string, string]> = [
+        ['output/slides', '幻灯片'],
+        ['role/designer', '设计师'],
+        ['agent/claude-code', 'Claude Code'],
       ];
-      for (const [path] of slugs) {
+      for (const [path, label] of cases) {
         cleanup();
         render(
           <MemoryRouter initialEntries={[`/${path}`]}>
             <App />
           </MemoryRouter>,
         );
+        // 市场页整页（计数徽章）+ 分类说明条（预置筛选值）
+        await screen.findByText('14 个 Skills');
+        expect(screen.getByText('当前分类')).toBeInTheDocument();
+        expect(screen.getByTestId('market-preset-value')).toHaveTextContent(
+          label,
+        );
         expect(
-          screen.getByRole('heading', { level: 1, name: '该筛选视图正在路上' }),
+          screen.getByRole('button', { name: '清除筛选，查看全部' }),
         ).toBeInTheDocument();
-        expect(
-          screen.getByRole('link', { name: '返回 Agent Skills 市场' }),
-        ).toHaveAttribute('href', '/');
       }
+      // 未知 slug：静默回落市场页（无说明条）
+      cleanup();
+      render(
+        <MemoryRouter initialEntries={['/output/nonexistent']}>
+          <App />
+        </MemoryRouter>,
+      );
+      await screen.findByText('14 个 Skills');
+      expect(screen.queryByText('当前分类')).not.toBeInTheDocument();
     },
   );
-
   it('占位页 slug 覆盖与 BrowseSection 输出一致（映射表同源断言）', async () => {
     // 防漂移：路由测试的 slug 清单 = 组件映射表键集（11-28 用户决策：
     // role 卡只渲染有插画的 6 项）。映射表改动会在此处显式失败提醒同步。

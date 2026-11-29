@@ -419,3 +419,30 @@ export const FEATURED_AGENTS = AGENT_CATALOG.filter((a) => a.featured);
 export const AGENT_ICON_BY_CODE: Record<string, string> = Object.fromEntries(
   AGENT_CATALOG.filter((a) => a.icon).map((a) => [a.code, a.icon as string]),
 );
+
+/**
+ * agent 名称 → 路由 slug（kebab-case，参考站同款英文路径）。
+ *
+ * 参考站的 agent 详情路径是 `/zh/skills/agent/<slug>`（claude-code / codex /
+ * cursor / openclaw / antigravity / kimi-code / github-copilot…）。本站目录
+ * 条目只有 `name`（'Claude Code' / 'GitHub Copilot'），没有 slug 列——按名称
+ * 派生 kebab-case 即可与参考站路径对齐，且不新增第二份手写映射清单。
+ *
+ * 派生规则：空格 → 连字符，其余字符小写。品牌名本身不含连字符/斜杠，
+ * 派生结果与参考站 slug 一致（抽样核对：Claude Code→claude-code、
+ * GitHub Copilot→github-copilot、Kimi Code→kimi-code、OpenClaw→openclaw）。
+ */
+export function agentSlug(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, '-');
+}
+
+/**
+ * agent 缩写码 → 路由 slug（派生自 AGENT_CATALOG，单一事实源）。
+ *
+ * 供「浏览 Agent Skills 库」区块的 agent 条目路由（agent/:slug）与筛选视图
+ * 的 slug 反查共用。AGENT_ITEMS（区块固定 5 条）由本表按参考站顺序取值，
+ * 不再手写第二份 code→slug 清单（11-28 防漂移：映射表改动只在一处）。
+ */
+export const AGENT_SLUG_BY_CODE: Record<string, string> = Object.fromEntries(
+  AGENT_CATALOG.map((a) => [a.code, agentSlug(a.name)]),
+);

@@ -454,7 +454,9 @@ const richSeed: RawSkillRow = {
       '真实集成、核心功能与一个带数据的客户故事。',
     ],
     dependencies: ['用于预览的现代浏览器。', '生成网站所需的框架工具链。'],
-    outside_costs: ['生成人像照片可能产生额外费用。'],
+    // 契约键是 camel 的 outsideCosts（11-24 API 契约：requirements JSONB 内部
+    // 也是 camel 键——bring/dependencies/outsideCosts/lastTested）
+    outsideCosts: ['生成人像照片可能产生额外费用。'],
     lastTested: 'v1.0.1 — Claude Code / Cursor / Codex',
   },
   tags: {
@@ -466,14 +468,40 @@ const richSeed: RawSkillRow = {
   generates_with: ['Claude Fable 5.2 (Anthropic)'],
   uses_tools: [],
   try_online_url: '',
+  package_url: '/skills/bs-mint-noir-saas-site/package.zip',
 };
 
 /**
  * 种子装配：0002 的 14 条基线，id=1 用富条目覆盖（与 0004 迁移同款语义）——
  * **保持原位置**（列表顺序即 id 序，替换不挪位）。
+ *
+ * id=11 / id=12 追加价格形态覆盖（11-28 详情页任务 R4.2）：id=11 = paid
+ * （$4.99，基线本就是付费条目——不改 free 布尔，市场页免费/付费计数不变）、
+ * id=12 = requires_key（需要 ELEVENLABS_API_KEY，同为既有付费条目）——
+ * 详情页价格三态各自的可见样本（free 看 id=1）。种子其余字段不动。
  */
 function assembleSeed(): RawSkillRow[] {
-  return seedSkills.map((s) => (s.id === richSeed.id ? richSeed : s));
+  return seedSkills.map((s) => {
+    if (s.id === 1) return richSeed;
+    if (s.id === 11) {
+      return {
+        ...s,
+        price_kind: 'paid',
+        price_amount: 4.99,
+        price_note: '',
+        package_url: '/skills/bs-ember-ebike-store/package.zip',
+      };
+    }
+    if (s.id === 12) {
+      return {
+        ...s,
+        price_kind: 'requires_key',
+        price_note: '需要 ELEVENLABS_API_KEY',
+        requires_api_key: ['ELEVENLABS_API_KEY'],
+      };
+    }
+    return s;
+  });
 }
 
 // 种子：0002 的 14 条基线 + 富条目覆盖 id=1（与 0004 迁移同款语义）

@@ -11,6 +11,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '../../locales/i18n';
 import { setProps } from '../../props';
+import { App } from '../../App';
 import { MarketplacePage } from './marketplace';
 import { TRANSITION_MS } from './toolbar/category-menu';
 
@@ -48,6 +49,27 @@ async function renderPage() {
     </MemoryRouter>,
   );
   // 列表就绪的锚点 = 计数徽章（总数口径「14 个 Skills」，与种子条数一致）
+  await screen.findByText('14 个 Skills');
+  return utils;
+}
+
+/** 标题区计数徽章（`14 个 Skills`；FAQ 营销文案含「共 14 个 Skills」但不含
+ *  这个精确串，故直接按文本取—— portals 侧同理无歧义）。 */
+function totalBadge() {
+  return screen.getByText('14 个 Skills');
+}
+
+/** 在指定初始路径渲染（分类视图预置筛选用例用）。
+ *  **渲染 <App/> 而非裸 MarketplacePage**：预置反查走 useMatch('/output/:slug')
+ *  等模式，只有挂在真实 <Routes> 下才会命中（MemoryRouter 的 initialEntries
+ *  只给地址，不给路由表）。这也让「点页脚链接跳分类页」的断言可写。
+ *  就绪锚点 = 计数徽章（总数口径与筛选/预置无关，异步列表拉完前显示 0）。 */
+async function renderPageAt(path: string) {
+  const utils = render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  );
   await screen.findByText('14 个 Skills');
   return utils;
 }
@@ -1088,5 +1110,85 @@ describe('MarketplacePage —— 卡片 agent 头像组', () => {
     expect(avatar.className).toContain('size-4');
     const img = avatar.querySelector('img')!;
     expect(img.getAttribute('width')).toBe('10');
+  });
+});
+
+// 分类视图预置筛选（11-28：output/:slug、role/:slug、agent/:slug = 市场页
+// 整页 + 预置筛选）。三条分类路由的 element 都是同一个 <MarketplacePage/>，
+// React Router 复用组件实例**不重挂载**——useState 初值只在首次生效，因此
+// 预置变化必须显式同步进 active（实现见 marketplace.tsx 的 useEffect）。
+//
+// **回归锚点**：本组第 2、3 用例覆盖曾真实发生的缺陷——从分类页点「清除
+// 筛选」导航回 '/' 后，active 仍留着旧预置（筛选 badge 挂着 1、结果列空态），
+// 因为当时把纠正寄托在「换路由会重挂载」这个错误前提上。
+describe('MarketplacePage —— 分类视图预置筛选', () => {
+  it('分类路由渲染说明条（当前分类 + 清除筛选）', async () => {
+    const { unmount } = await renderPageAt('/output/slides');
+    expect(screen.getByTestId('market-preset-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('market-preset-value')).toHaveTextContent(
+      '幻灯片',
+    );
+    unmount();
+  });
+
+  it('清除筛选导航回市场页 → 预置随之清空（不再残留旧筛选）', async () => {
+    const { unmount } = await renderPageAt('/agent/claude-code');
+    expect(screen.getByTestId('market-preset-value')).toHaveTextContent(
+      'Claude Code',
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /清除筛选/ }));
+
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId('market-preset-banner'),
+      ).not.toBeInTheDocument();
+    });
+    // 无残留筛选：小屏「筛选」按钮不带计数徽章，结果列回到全量
+    expect(screen.getByRole('button', { name: /^筛选/ })).not.toHaveTextContent(
+      /\d/,
+    );
+    expect(screen.queryByText('没有符合筛选条件的 Skills')).toBeNull();
+    expect(totalBadge()).toHaveTextContent('14 个 Skills');
+    unmount();
+  });
+
+  it('分类页之间切换 → 预置跟着换（不串上一个分类的筛选）', async () => {
+    const { unmount } = await renderPageAt('/output/slides');
+    expect(screen.getByTestId('market-preset-value')).toHaveTextContent(
+      '幻灯片',
+    );
+
+    await userEvent.click(screen.getByRole('link', { name: '设计师' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('market-preset-value')).toHaveTextContent(
+        '设计师',
+      );
+    });
+    unmount();
+  });
+
+  it('未知 slug → 无预置（普通市场页，不渲染说明条）', async () => {
+    const { unmount } = await renderPageAt('/output/does-not-exist');
+    expect(screen.queryByTestId('market-preset-banner')).toBeNull();
+    expect(totalBadge()).toHaveTextContent('14 个 Skills');
+    unmount();
+  });
+
+  it('预置页内增删筛选项 → 预置不被覆盖回路由值', async () => {
+    const { unmount } = await renderPageAt('/role/designer');
+    // 展开侧栏后手动勾一个「免费」：页内 active 变化不得触发同步 effect
+    await userEvent.click(screen.getByRole('button', { name: '展开筛选' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /免费/ }));
+    // 小屏「筛选」按钮（文本 + 计数徽章，可访问名 = 「筛选 2」）此时应记
+    // 2 = 预置 1 + 手勾 1；精确名避开说明条上的「清除筛选，查看全部」
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: /^筛选\s*2$/ }),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('market-preset-value')).toBeInTheDocument();
+    unmount();
   });
 });

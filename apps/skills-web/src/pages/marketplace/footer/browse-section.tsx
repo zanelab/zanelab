@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { browseSection } from './content';
 import { browseIconUrl } from './browse-icons';
 import { AgentAvatarIcon } from '../../agent/agent-icon';
-import { AGENT_CATALOG } from '../../agent/data';
+import { AGENT_CATALOG, AGENT_SLUG_BY_CODE } from '../../agent/data';
 
 /**
  * 页脚第 2 段「浏览 Agent Skills 库」（11-27 对齐参考站重做）：
@@ -51,17 +51,42 @@ export const ROLE_ICON_FILE: Record<string, { file: string; slug: string }> = {
 
 /** agent 卡展示的缩写码 → 路由 slug（agent/:slug，参考站
  *  /zh/skills/agent/claude-code 同款；参考站固定 5 条顺序。缩写码是
- *  AGENT_LABEL 值域契约，全量目录在 agent 页） */
+ *  AGENT_LABEL 值域契约，全量目录在 agent 页）。
+ *  **slug 派生自 AGENT_SLUG_BY_CODE**（agent/data.ts，派生自 AGENT_CATALOG 的
+ *  名称 kebab-case）——本表只声明「哪 5 条、按什么顺序」，slug 值不再手写
+ *  第二份（11-28 防漂移：agent 改名时两处不会各改各的）。 */
 export const AGENT_ITEMS: Array<{ code: string; slug: string }> = [
-  { code: 'CC', slug: 'claude-code' },
-  { code: 'CX', slug: 'codex' },
-  { code: 'CU', slug: 'cursor' },
-  { code: 'OB', slug: 'openclaw' },
-  { code: 'AG', slug: 'antigravity' },
-];
+  'CC',
+  'CX',
+  'CU',
+  'OB',
+  'AG',
+].map((code) => ({ code, slug: AGENT_SLUG_BY_CODE[code] }));
 
-/** 条目通用类（agent / role 两个大卡内共用，参考站同款） */
-const CARD_ITEM_CLASS =
+/**
+ * 路由 slug → 筛选数据键（反查表，派生自上方正向表——单一事实源）。
+ *
+ * 筛选视图（output/:slug、role/:slug、agent/:slug）要拿 slug 反查「本站
+ * 筛选值域里的键」：输出类型/角色是中文键（'幻灯片'/'设计师'），agent 是
+ * 缩写码（'CC'）。反向表一律由正向表 `Object.fromEntries` 派生——手写第二份
+ * 反向清单会与正向表漂移（加一个输出类型忘了加反查 = 该分类页 404 式空白）。
+ *
+ * agent 反查走 AGENT_ITEMS（区块固定的 5 条）而非 AGENT_SLUG_BY_CODE 全量：
+ * 筛选视图的 agent 入口只有这 5 个（浏览区块也只发这 5 个链接）。
+ */
+export const OUTPUT_KEY_BY_SLUG: Record<string, string> = Object.fromEntries(
+  Object.entries(ENTRY_ICON_FILE).map(([key, meta]) => [meta.slug, key]),
+);
+
+export const ROLE_KEY_BY_SLUG: Record<string, string> = Object.fromEntries(
+  Object.entries(ROLE_ICON_FILE).map(([key, meta]) => [meta.slug, key]),
+);
+
+export const AGENT_CODE_BY_SLUG: Record<string, string> = Object.fromEntries(
+  AGENT_ITEMS.map((item) => [item.slug, item.code]),
+);
+
+/** 条目通用类（agent / role 两个大卡内共用，参考站同款） */ const CARD_ITEM_CLASS =
   'group border-base-content/8 bg-base-100/85 hover:border-base-content/15 hover:bg-base-100 dark:border-white/10 dark:bg-white/[0.05] dark:hover:bg-white/[0.09] flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-all';
 
 /** 条目右上箭头（参考站同款：hover 右上位移） */
@@ -103,7 +128,7 @@ export function BrowseSection() {
           return (
             <Link
               key={meta?.slug ?? entry.outputValue}
-              to={`output/${meta?.slug ?? ''}`}
+              to={`/output/${meta?.slug ?? ''}`}
               className="group border-base-content/8 bg-base-100/75 hover:border-base-content/15 hover:bg-base-100 flex items-center gap-3.5 rounded-2xl border p-3.5 transition-all hover:-translate-y-0.5 hover:shadow-sm dark:border-white/12 dark:bg-white/[0.05] dark:hover:bg-white/[0.08]"
             >
               <img
@@ -138,7 +163,7 @@ export function BrowseSection() {
               {section.cards[0].heading}
             </p>
             <Link
-              to="agent"
+              to="/agent"
               className="text-base-content/60 hover:text-base-content inline-flex items-center gap-1 text-[13px] font-medium dark:text-white/60 dark:hover:text-white"
             >
               {t('skills.footer.browse.cards.agent.viewAll', {
@@ -153,7 +178,7 @@ export function BrowseSection() {
             {agentItems.map((agent) => (
               <Link
                 key={agent.slug}
-                to={`agent/${agent.slug}`}
+                to={`/agent/${agent.slug}`}
                 className={CARD_ITEM_CLASS}
               >
                 <span className="border-base-content/6 bg-base-100 grid size-[30px] shrink-0 place-items-center rounded-[9px] border p-1 dark:border-white/10 dark:bg-white/10">
@@ -167,7 +192,7 @@ export function BrowseSection() {
             ))}
             {/* 汇总条目（虚线边框，参考站同款）→ agent 目录页 */}
             <Link
-              to="agent"
+              to="/agent"
               className="group border-base-content/15 bg-base-100/50 hover:border-base-content/25 hover:bg-base-100 flex items-center gap-3 rounded-xl border border-dashed px-3 py-2.5 transition-all dark:border-white/15 dark:bg-white/[0.03] dark:hover:bg-white/[0.07]"
             >
               <span className="border-base-content/6 bg-base-100 text-base-content/70 grid size-[30px] shrink-0 place-items-center rounded-[9px] border dark:border-white/10 dark:bg-white/10 dark:text-white/70">
@@ -198,7 +223,7 @@ export function BrowseSection() {
               .map(({ item, meta }) => (
                 <Link
                   key={meta.slug}
-                  to={`role/${meta.slug}`}
+                  to={`/role/${meta.slug}`}
                   className={CARD_ITEM_CLASS}
                 >
                   <img

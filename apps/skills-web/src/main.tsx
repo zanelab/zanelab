@@ -1,5 +1,6 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import { ToastRegion } from '@zanelab/ui';
 import {
   renderWithQiankun,
   qiankunWindow,
@@ -73,9 +74,14 @@ function render(props: SkillsProps) {
   const basename = (props.basename as string | undefined) ?? '/skills';
   root = createRoot(container);
   root.render(
-    <BrowserRouter basename={basename}>
-      <App />
-    </BrowserRouter>,
+    <>
+      <BrowserRouter basename={basename}>
+        <App />
+      </BrowserRouter>
+      {/* toast 出口（11-28：详情页「购买/安装未接入」等提示）。集成态无
+          onNotify 通道 → 子应用本地渲染，不扩 props 契约。 */}
+      <ToastRegion />
+    </>,
   );
   props.setHasRender?.(true);
 }

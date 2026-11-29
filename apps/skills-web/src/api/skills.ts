@@ -201,6 +201,7 @@ type RawSkillRow = Omit<
   task_expression?: string;
   price_kind?: 'free' | 'paid' | 'requires_key';
   price_amount?: number | null;
+  price_note?: string;
   requires_api_key?: string[];
   reviews_count?: number;
   demo_examples?: SkillDemo[];
@@ -221,6 +222,7 @@ function mapRow(rows: RawSkillRow[]): SkillRecord[] {
       task_expression,
       price_kind,
       price_amount,
+      price_note,
       requires_api_key,
       reviews_count,
       demo_examples,
@@ -240,6 +242,7 @@ function mapRow(rows: RawSkillRow[]): SkillRecord[] {
         taskExpression: task_expression ?? '',
         priceKind: price_kind ?? 'free',
         priceAmount: price_amount ?? null,
+        priceNote: price_note ?? '',
         requiresApiKey: requires_api_key ?? [],
         reviewsCount: reviews_count ?? 0,
         demoExamples: demo_examples ?? [],

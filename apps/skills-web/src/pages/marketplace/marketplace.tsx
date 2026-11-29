@@ -24,6 +24,8 @@ import { SkillCard } from './skill-card';
 import { CategoryMenu } from './toolbar/category-menu';
 import { SearchInput } from './toolbar/search-input';
 import { UploadButton } from './toolbar/upload-button';
+import { usePresetFilters } from './use-preset-filters';
+import { PresetBanner } from './preset-banner';
 import { Permission } from '../../components/permission';
 import { getProps } from '../../props';
 
@@ -92,7 +94,19 @@ export function MarketplacePage() {
     setFormOpen(true);
   };
 
-  const [active, setActive] = useState<Record<string, string[]>>({});
+  // 分类视图预置筛选（output/:slug、role/:slug、agent/:slug——11-28 D6：
+  // 分类视图 = 市场页整页 + 预置筛选）。null = 普通市场页。
+  const preset = usePresetFilters();
+  const [active, setActive] = useState<Record<string, string[]>>(preset ?? {});
+  // **预置变化时重置 active**：三条分类路由的 element 都是同一个
+  // <MarketplacePage/>，React Router 复用实例不重挂载，useState 初值只在
+  // 首次生效——否则从分类页点「清除筛选」导航回 '/' 时 active 仍留着旧预置
+  // （badge 挂着 1、结果列空态），反之分类页间切换也会串筛选。
+  // preset 已按 kind/slug memo 化（use-preset-filters.ts），仅真的换分类
+  // 时才出新引用，页内增删筛选项不会触发本 effect。
+  useEffect(() => {
+    setActive(preset ?? {});
+  }, [preset]);
   const [sort, setSort] = useState<SkillSort>('recommended');
   const [query, setQuery] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -155,6 +169,9 @@ export function MarketplacePage() {
                   {t('skills.market.subtitle')}
                 </p>
               </div>
+
+              {/* 分类视图说明条（预置筛选时出现，见 preset-banner.tsx） */}
+              {preset ? <PresetBanner active={active} /> : null}
 
               {/* R2：控件区另起一行，左 筛选→搜索→分类 / 右 排序→上传 skills */}
               <div
@@ -245,6 +262,7 @@ export function MarketplacePage() {
                   <SkillCard
                     key={skill.id}
                     skill={skill}
+                    href={`/skill/${skill.id}`}
                     onEdit={openEdit}
                     onDelete={setDeleteTarget}
                   />
