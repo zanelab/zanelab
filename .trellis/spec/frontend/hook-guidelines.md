@@ -27,6 +27,26 @@ export const useConfig = () => useContext(ConfigContext);
 
 - 组件内跳转用 `useNavigate`；`SidebarMenu` 点击菜单项 `navigate(key)`（§7.3）。
 - 拿当前路径用 `useLocation`；侧边栏高亮取 `location.pathname` 作为 `selectedKeys`。
+- **「路由参数驱动的初始 state」不要指望换路由重挂载**：React Router 只在
+  `element` 的元素类型/`key` 变化时才卸载重建。多条路由共用同一个
+  `<Page />`（如 `output/:slug` / `role/:slug` / `agent/:slug` 都用
+  `MarketplacePage`）时组件实例**复用不重建**，`useState(params ?? fallback)`
+  的初值只在首次生效——后续路由切换、或在页内 `navigate('/')` 清掉参数，
+  state 都会留着上一次的值。要同步必须在 effect 里显式派发：
+
+  ```tsx
+  // 反例：slug 变了 state 不动，页内清参数也不清 state
+  const [active, setActive] = useState(usePreset() ?? {});
+  // 正解：参数值变化 → 覆盖；参数值本身要 memo 化，否则每次渲染都是新引用
+  useEffect(() => setActive(preset ?? {}), [preset]);
+  ```
+
+  参数派生值进 effect 依赖前先做引用稳定化（`useMemo`）：`useParams()` 的
+  对象可直接进依赖（字段是原始值），自建的派生对象要 memo——否则 effect
+  每次渲染都跑，把用户的页内修改（本例：手动增删的筛选项）反复覆盖掉。
+  11-28-skills-detail-and-filter-views 实测踩坑：站点按参考站做了三条
+  `:slug` 分类路由，全部指向同一个市场页，浏览器冒烟才发现「清除筛选」
+  之后筛选残留（badge 挂 1、结果列空态）。
 
 ## 全局事件监听
 

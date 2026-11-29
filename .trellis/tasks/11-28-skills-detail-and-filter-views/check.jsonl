@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "检查 JSX 是否守住 daisyUI 语义色与 AppIcon 单一入口"}
+{"file": ".trellis/spec/frontend/i18n-guidelines.md", "reason": "检查两语言包 key 树一致、无硬编码用户可见文案"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "检查测试覆盖与 daisyUI 类名污染"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "检查是否存在第二份卡片/映射表实现"}

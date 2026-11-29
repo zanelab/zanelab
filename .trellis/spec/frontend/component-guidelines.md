@@ -182,6 +182,63 @@ return <div id={containerId} style={{ width: '100%', height: '100%' }} />;
 `apps/skills-web/src/pages/marketplace/footer/browse-section.tsx`（映射表导出供
 测试同源断言，防路由测试清单与映射表漂移）。
 
+### Convention: slug 映射表只有一份，反查表由正向表派生（11-28 实测）
+
+**What**：路由 slug 与本站数据键之间的映射**只声明一次**（正向表
+`数据键 → { slug, … }`）；任何反向查询（slug → 数据键，详情页/预置筛选要的）
+一律 `Object.fromEntries` 从正向表派生，不手写第二份清单。派生出来的反查表
+与正向常量同文件导出，供单测做同源断言。
+
+**Why**：正/反两张表各自维护时，新增一个条目只改正向表 = 该 slug 的页面静默
+404（无编译错误、无类型报错，只在运行时表现为空白）。这类漂移**测试也不必然
+发现**——正向表测的是渲染，反查表测的是路由命中，两边断言各自成立。
+11-28 时输出类型/角色/agent 三组都出现过两份手写表的写法，收拢为派生。
+
+**Example**：
+
+```tsx
+// Good：反向表派生，agent slug 也从目录数据的 kebab-case 派生，不手写
+export const ENTRY_FILE: Record<string, { file: string; slug: string }> = { 幻灯片: { file: 'slides.jpg', slug: 'slides' }, … };
+export const KEY_BY_SLUG = Object.fromEntries(
+  Object.entries(ENTRY_FILE).map(([key, meta]) => [meta.slug, key]),
+);
+```
+
+```tsx
+// Bad：两份手写表
+const ENTRY_FILE = { 幻灯片: { slug: 'slides' }, … };   // 渲染用
+const SLUG_TO_KEY = { slides: '幻灯片', … };            // 反查用，各改各的
+```
+
+**Related**：未知 slug 一律回落市场页全量（不建 404 路由体系，静默回落比跳走稳），
+见 `apps/skills-web/src/pages/marketplace/use-preset-filters.ts` 的
+`presetFiltersFor()`：`kind`/`slug` 无条件求值后再进 `useMemo`——早期 return
+会让依赖这些值的 `useMemo` 变成条件调用。
+
+### Convention: 内容页按「区块可选」组织，无数据的区块整体不渲染（11-28 实测）
+
+**What**：详情/概览这类富内容页，按区块拆分文件（`src/pages/<page>/` 一区块
+一文件，装配页只做组装），每个区块自己判空——**字段缺失时整个区块不渲染**，
+不留「标题 + 空列表」的空壳。
+
+**Why**：种子/接口数据稀疏度差异很大（11-28 的 mock：富条目 30+ 字段，极简条目
+只有标题/描述/统计）。空壳区块比完全没有更难读，且每个区块的判空分支散在装配层
+会让装配页膨胀成第二个判空层。区块自己判空，装配层只需排顺序。
+
+**Example**：
+
+```tsx
+// 区块：空数据整体省略（极简条目不渲染整个「关于」区块）
+export function AboutSection({ body }: { body?: string }) {
+  if (!body) return null;
+  return <section>…</section>;
+}
+```
+
+**Related**：技能详情页实践见 `apps/skills-web/src/pages/detail/`（9 个区块 +
+`skill-detail-page.tsx` 装配）；区块可复用组件跨页共用的常量（卡片色板
+`TONE_CLASS`）从原组件导出，不在新页面复制一份。
+
 ## 弹层：受控开合的四相位与焦点归还（11-16-marketplace-toolbar 实测）
 
 daisyUI `dropdown` / `modal` 用**受控**开合（本项目不用 `<details>`：条目点击后要程序化关闭）。

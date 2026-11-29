@@ -834,3 +834,66 @@ menus.skills 键消费方追查：iam 0004/0007 种子均未给 skills app 节�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 29: skills 详情页与筛选视图实现收尾：浏览器冒烟 + 筛选残留缺陷修复 + 提交
+<!-- trellis-session: v=2 fp=pending -->
+
+**Date**: 2026-11-29
+**Task**: skills-detail-and-filter-views
+**Branch**: `main`
+
+### Summary
+
+任务 11-28 实施代码已全部落地（A 阶段筛选视图 + B 阶段详情页 8 组件 + 两处测试），
+但 C1/C2 未跑、清单未勾。本会话从 2.2 质量检查接续：lint/188 测试/build 全绿 →
+勾清单 → 浏览器冒烟。冒烟暴露一个 lint 与单测都抓不到的缺陷并修复，随后补回归测试、
+spec 沉淀。Phase 3.4 待用户确认后提交。
+
+### 主要改动
+
+- 筛选视图：`use-preset-filters.ts`（slug→筛选键反查，useMatch 三段精确匹配 +
+  kind/slug memo 化）、`preset-banner.tsx`（图标 + 当前分类值 + 清除筛选）、
+  marketplace.tsx 接预置、App.tsx 三条 `:slug` 路由 element 换 MarketplacePage
+  （占位页删除）+ 新增 `skill/:id`。
+- 详情页 `pages/detail/`：media-gallery / acquisition-card（价格三态）/
+  works-with / offer-grid / guide-section / reviews-summary / similar-rail /
+  skill-detail-page（装配 + loading/error/404 + 面包屑）共 9 文件。
+- **缺陷修复**（本会话唯一代码修复）：分类视图「清除筛选」后筛选残留。根因是
+  原实现依据的前提「换路由会重挂载 MarketplacePage」不成立——三条分类路由的
+  element 都是同一个组件，React Router 复用实例，useState 初值只在首次生效。
+  修复 = preset 变化时显式同步 active（marketplace.tsx useEffect + preset memo 化）。
+- 回归测试：marketplace.test.tsx 新增「分类视图预置筛选」5 例（说明条 / 清除后
+  不残留 / 分类间切换 / 未知 slug 回落 / 页内增删不被覆盖）。已验证反向有效：
+  撤掉修复即 2 例失败。
+- spec：frontend/hook-guidelines.md 加「路由参数驱动的初始 state 不指望重挂载」；
+  frontend/component-guidelines.md 加两条 Convention（slug 映射单一事实源 + 反查表
+  派生 / 内容页按区块可选组织）。
+
+### 排查记录
+
+- 测试先写失败 4 例，全部是 harness 问题非实现问题：MemoryRouter 只给地址不给
+  路由表 → useMatch 永不命中 → 改渲染 `<App/>`；计数文案多元素命中（营销文案
+  「共 14 个 Skills」共存）→ 用精确串 `/^筛选\s*2$/` 等。
+- 冒烟发现 :8084 dev server 是 VITE_USE_MOCK=false（直连 Supabase，只有 1 条真实
+  数据），价格三分支的 paid/requires_key 需种子覆盖 → 另起 :8085 带 mock 复验。
+  mock 种子是 id=11(paid)/id=12(requires_key)，implement.md 原记的 id=2/id=3 已过时。
+- 检索「子代理不派发」约定命中记忆（no-subagent-dispatch），全程主代理 inline 执行。
+
+### 验证
+
+- skills-web lint 干净、188/188、build 通过。
+- 冒烟：output/slides、agent/claude-code(14 卡)、role/designer(6 卡)、
+  output/does-not-exist(回落全量)；详情页富种子(id=1)全区块、极简(id=12)留核心、
+  404(id=9999)、paid($4.99/立即购买)、requires_key(ELEVENLABS_API_KEY/仍可安装)；
+  面包屑回链；暗色截图；zh/en 键集 263=263 零漂移。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| 0ce54e4 | feat(@zanelab/skills-web): skill 详情页 + output/role/agent 筛选视图 |
+
+### Status
+
+[OK] **Completed**

@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "daisyUI 5 组件选型与语义色规则——详情页全部区块的 JSX 强约束"}
+{"file": ".trellis/spec/frontend/i18n-guidelines.md", "reason": "两语言包 key 树一致 + 新文案入包流程——skills.detail.* 键规划"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "TS 类型与共享类型边界——详情页数据模型直读 SkillRecord"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "vitest 纯函数优先测 + 测试文件 daisyUI 类名污染 CSS 的规避"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "SkillCard/TONE_CLASS/反查表复用单一事实源——禁止第二份实现"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "详情页字段从 API 到 UI 的跨层数据流（SkillRecord → 区块）"}
