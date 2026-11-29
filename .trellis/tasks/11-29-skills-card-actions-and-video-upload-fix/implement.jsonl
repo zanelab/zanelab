@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "daisyUI 5 组件选型与语义色规则——SkillCard 操作层改造与上传组件的 JSX 强约束"}
+{"file": ".trellis/spec/frontend/http-api-guidelines.md", "reason": "请求层封装约定——upload.ts 补 apikey/Authorization/x-client-info 三头的正确做法"}
+{"file": ".trellis/spec/frontend/i18n-guidelines.md", "reason": "两语言包 key 树一致 + 新文案入包流程——上传提示/上限/超时文案的中英双语键规划"}
+{"file": ".trellis/spec/frontend/microfrontend-guidelines.md", "reason": "props 契约与 getter 语义——集成态 token/apiKey 的下发与消费方式"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "vitest 测试策略——回归测试（按钮不触发导航 / 超限前置拦截）的写法要求"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "上传链路的跨层数据流（浏览器 → 网关 → Edge Function → Storage）与头部/上限的跨端一致性"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "头部取值与大小上限须单一事实源——禁止 apikey/token/上限各写一份"}

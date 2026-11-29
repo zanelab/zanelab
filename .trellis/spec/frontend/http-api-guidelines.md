@@ -84,6 +84,31 @@ window.__http = httpProxy;
 - **网关 401 与业务 401 status 相同，必须看响应体区分**：网关鉴权失败（部署配置错误，`source === '@supabase/server'`）≠ 会话失效（Edge Fn envelope `{code:1004,msg}`）。前者**绝不触发 handleLogout/跳登录**（保留登录态 + console.error 修复指引 + notify 明确提示），后者才走失效链路。教训：网关 401 曾被 `classifyRefreshError` 归为 invalid，导致**任何有效会话每次刷新页面都被强制登出**（启动期 refresh 必被网关拦截）。
 - apikey 的 key 来源是**运行时配置**（portal `config.js` 的 `api.publishableKey`）/ **构建期 env**（iam 独立态 `VITE_API_KEY`），与拦截器注入同源、单点读取；未配置时**发请求前即失败**并给出修复指引，不发注定被拦的请求。
 
+### multipart 裸 fetch：三头必须自带 + Content-Type 必须不设（2026-11-29 沉淀）
+
+**症状**：skills-web 表单上传（multipart）所有大小文件都失败——网关 `401 MISSING_CREDENTIALS`，请求到不了 Edge Function。
+
+**根因**：multipart 上传走裸 `fetch`（`FormData` 的 Content-Type 必须由浏览器生成，axios 层解包拦截器收益不抵 boundary 处理复杂度）——裸 fetch **绕过 `props.http` 与本地 RequestClient 的拦截器链**，apikey / Authorization / x-client-info 三者全由那条链注入，绕过后一个都带不上。之前只登记了 apikey 一个头，实际是三个。
+
+**契约**（skills-web 参考实现 `src/utils/request-headers.ts` + `src/api/upload.ts`）：
+
+```ts
+// utils/request-headers.ts —— 裸 fetch 场景的唯一头部来源（与 http.ts 拦截器同源取值）
+buildRequestHeaders(): Record<string, string>
+// 返回：x-client-info: lang=<locale>（Accept-Language 在网关 CORS 白名单外，禁用）
+//       apikey（集成态 props.apiKey / 独立态 VITE_API_KEY；无则不带）
+//       Authorization: Bearer <token>（集成态 props.token / 独立态 localStorage.iam_token；无则不带）
+// **不含 Content-Type**——multipart 的 boundary 由浏览器生成，手动设置会丢 boundary
+
+// api/upload.ts —— 裸 fetch 侧
+fetch(url, { method: 'POST', body: form, headers: buildRequestHeaders(),
+             signal: controller.signal })  // 30s AbortController 超时（裸 fetch 无超时保护）
+```
+
+- **宿主 props 需显式下发 `apiKey`/`token` getter**（portal `micro/register.ts`）：宿主 axios 实例内部注入的 key 子应用看不到；getter 语义（每次读最新值），子应用 `getProps()` 每次取值不快照。
+- **错误分类**：服务端 envelope `msg` 透传（「请先登录」/「没有权限」可诊断），网络异常与超时（AbortError）分文案，不压成笼统「上传失败」。
+- **测试锚点**：mock fetch 记录 `init.headers`，断言三头齐全、`Content-Type` 未手动设置、白名单外无头、超时路径抛明确超时错误（`upload.test.ts`）。
+
 ## Supabase edge fn 写路径：camel→snake 列映射（2026-11-23 沉淀）
 
 **症状**：edge fn 的 create/update 对真实 DB 全部失败（PostgREST `PGRST204`，"column outputTypes 不存在"），而 vitest 全绿——mock 的 `pickInput` 自带了映射，**mock 通过 ≠ fn 正确**，这条断裂只在云端联调时暴露。
@@ -187,4 +212,4 @@ create table public.skills_i18n (
 - 在 packages/utils 之外 import `qs`（paramsSerializer 能力仅共享层内部使用）。
 - 在拦截器里直接操作 React/组件库弹窗（用 notify 帮助模块），或把刷新失败静默掉。
 - 子应用业务层裸用 `props.http` / 散落 props 判空分支（props 消费收敛在 `src/utils/http.ts` 兼容层）。
-- 手写裸 `fetch` 调 Supabase 端点不带 `apikey`（网关 401 MISSING_CREDENTIALS，请求到不了函数）；或把网关 401（`source:@supabase/server`，配置错误）当会话失效处理（触发登出）。
+- 手写裸 `fetch` 调 Supabase 端点不带 `apikey`（网关 401 MISSING_CREDENTIALS，请求到不了函数）；或把网关 401（`source:@supabase/server`，配置错误）当会话失效处理（触发登出）。**裸 fetch（multipart）要补全三头**（apikey/Authorization/x-client-info，见上文 2026-11-29 节）且**不设 Content-Type**。

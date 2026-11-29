@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "复核 SkillCard 操作层 DOM 结构与 daisyUI 类名用法符合规范"}
+{"file": ".trellis/spec/frontend/http-api-guidelines.md", "reason": "复核上传请求头齐全且未发送 CORS 白名单外的头"}
+{"file": ".trellis/spec/frontend/i18n-guidelines.md", "reason": "复核 zh/en 键集一致、上限数值用插值而非硬编"}
+{"file": ".trellis/spec/frontend/microfrontend-guidelines.md", "reason": "复核 props 契约扩展未破坏其他子应用"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "复核回归测试覆盖 AC1/AC5 且断言不依赖脆弱类名"}

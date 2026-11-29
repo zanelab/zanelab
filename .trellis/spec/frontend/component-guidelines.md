@@ -299,6 +299,29 @@ useEffect(() => {
 
 **通用载荷形态**：清单类字段用「每行一条」文本录入 → 提交前 split 成数组（`splitList`：逗号/中文逗号/换行分隔、去空去重）；URL 列表用 `kind|url` 形式（`image|https://…`）解析成媒体项。
 
+## 整卡可点 + 卡内操作层共存：覆盖层 `<a>` + 兄弟操作层（11-29 实测）
+
+**症状**：把含操作按钮的整块卡片包进 `<Link>` 后，卡内所有按钮（喜欢/收藏/编辑/删除）点击失效且跳路由。
+
+**根因**：按钮成为 `<a>` 的 DOM 后代 → 点击时合成事件冒泡至 Link → 浏览器执行默认导航。React 的 `e.preventDefault()`/`e.stopPropagation()` 在按钮上不能可靠阻断（合成事件与原生默认行为的时序），**结构上不让按钮出现在 `<a>` 里才是根修**。
+
+**正确结构**（`skill-card.tsx` 参考实现）——缩略图容器 `relative`，三者为**兄弟**：
+
+```tsx
+<div className="relative">                    {/* 定位基准 */}
+  {/* ① 视觉层：只渲染一份（不把内容包进 Link 复制一遍） */}
+  {/* ② 操作层 absolute top-2.5 right-2.5 z-30 */}
+  {/* ③ 覆盖层 <Link> absolute inset-0 z-[25]，无 href 时不渲染 */}
+</div>
+```
+
+- **z 序**：覆盖层（z-25）高于纯展示浮层（徽章/统计条 z-20、圆标 z-10）——指针命中它们仍命中覆盖层，缩略图任意处可点；低于操作层（z-30）——按钮在最上层，命中按钮本身。
+- **标题另包小 `<Link>`**（`<h3>` 内只放纯文本）：保住标题可点与 heading role 测试；无交互子元素 → 无冒泡路径。头像组等展示元素是 h3 的兄弟，不进 Link。
+- **卡片根加 `isolate`**（`isolation: isolate`）：把卡内浮层 z-index 收束进卡片自己的层叠上下文，避免与页面级浮层（如小屏 `drawer-side`）竞争 z 值——浮层多时这是隐形坑。
+- **可达性**：覆盖层 Link 用 `aria-label={标题}`（空内容 `<a>` 无可访问名）；操作按钮各自 `aria-label`。测试断言「点击按钮不导航」需 `MemoryRouter` + `useLocation` 探针组件（DOM 状态翻转与路由变化是两件事）。
+
+**反面**：把交互元素（button/input/link）塞进 `<a>`/`<Link>` 的 children；用 `stopPropagation` 修补冒泡。
+
 ## 主题
 
 - 主题由 daisyUI 主题系统提供：按项目 CSS（见 [目录结构](./directory-structure.md)）启用的主题，在 `<html data-theme="...">` 上切换；默认随 `config.layout.theme`（如 `dark`/`light`）。

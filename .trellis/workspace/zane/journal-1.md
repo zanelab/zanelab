@@ -920,3 +920,23 @@ spec 沉淀。Phase 3.4 待用户确认后提交。
 ### Status
 
 [OK] **Completed**
+
+## Session 31: skills 卡片操作层修复 + 上传链路三头补齐 + 网关上限实测
+<!-- trellis-session: v=2 fp=11-29-skills-card-upload -->
+
+**Date**: 2026-11-30
+**Task**: 11-29-skills-card-actions-and-video-upload-fix
+**Branch**: `main`
+
+### Summary
+
+接续已落地的 A/B 阶段实现走完验证与收尾。缺陷 1（卡片 4 操作钮点击跳路由）：根因是 11-28 把含按钮的缩略图整体包进 `<Link>`——按钮成为 `<a>` 后代，点击冒泡触发默认导航；修复 = 缩略图可点区改为 absolute inset-0 覆盖层 Link（z-25），操作层为兄弟节点（z-30），标题单独包小 Link。缺陷 2（上传全失败）：裸 fetch 绕过拦截器链，apikey/Authorization/x-client-info 三头全缺 → 网关 401 MISSING_CREDENTIALS；且实测网关对 >150KB 请求体挂起（不返回不报错）。修复 = request-headers.ts 单一事实源（http.ts 拦截器共用）、宿主 register.ts 下发 apiKey getter、upload.ts 补三头 + 30s AbortController 超时、前后端上限收紧至 100KB（实测唯一 10/10 可靠档位，upload-limits.ts 单一来源）+ 前端预检拦截（UploadDropzone 新增 maxSizeBytes/tooLargeText）。本 session 补齐：B9 单测（ui 包首次引入测试基建——jest-dom/vitest/jsdom，按 utils 同款；marketplace 补弹窗上传预检 3 例）、修 upload.test.ts 的 preferences 类型错、C2 浏览器实测（独立态 :8084：4 按钮不导航✓、938KB 拦截文案含文件名/实际大小/上限✓、50KB 走真实链路抵达 fn 报「请先登录」而非网关拦截——证明三头穿越网关✓；集成态登录不可用，props 链路由单测覆盖）。spec 沉淀 2 条：覆盖层 <a> + 兄弟操作层结构约定（component-guidelines）、multipart 裸 fetch 三头契约（http-api-guidelines）。
+
+### Verification
+
+- skills-web：lint 清洁、204/204、build/tsc 通过；ui 包 4/4（新增）；portal 191/191。
+- 浏览器实测（:8084 独立态）见 implement.md C2 记录。
+
+### Status
+
+[OK] **Implementation complete**（待 commit + 归档）
