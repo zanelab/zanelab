@@ -44,11 +44,15 @@ export interface SkillCardProps {
   onEdit?: (skill: SkillItem) => void;
   onDelete?: (skill: SkillItem) => void;
   /**
-   * 详情页路径（11-28：卡片变详情页入口）。给了就把缩略图 + 标题行包进
-   * <Link>，整卡可点；不给 = 纯展示（保留给不需要导航的复用场景）。
+   * 详情页路径（11-28：卡片变详情页入口）。给了就让缩略图与标题可点进详情；
+   * 不给 = 纯展示（保留给不需要导航的复用场景）。
    *
-   * 操作层（喜欢/收藏/编辑/删除）在 <Link> **之外**——按钮点击不得触发导航，
-   * 也不该被 Link 的默认行为带走。
+   * **操作层（喜欢/收藏/编辑/删除）与可点区互不为祖先**（11-29 修复）：
+   * 缩略图的可点区是一层 `absolute inset-0` 的**覆盖层 `<Link>`**，操作层是
+   * 缩略图容器的**兄弟节点**（z 序高于覆盖层）。此前实现把含按钮的整块缩略图
+   * 包进 `<Link>`——按钮成为 `<a>` 的 DOM 后代，点击时合成事件冒泡至 Link，
+   * 浏览器执行默认导航 → 四个操作按钮全部失效且跳路由。
+   * 现在按钮不是任何 `<a>` 的后代 → 无冒泡路径。
    */
   href?: string;
 }
@@ -62,8 +66,8 @@ export function SkillCard({ skill, onEdit, onDelete, href }: SkillCardProps) {
   const shownAgents = skill.agents.slice(0, MAX_AGENT_AVATARS);
   const restAgents = skill.agents.length - shownAgents.length;
 
-  // 缩略图 + 标题行 = 可点区（参考站整卡可点）。有 href 时 Link 包裹，
-  // 无 href 时退化为原来的纯 div/标题结构（两种形态共用内部内容）。
+  // 缩略图容器 = 可点区（覆盖层）+ 视觉层 + 操作层的共同父级（relative 定位基准）。
+  // 三者是**兄弟关系**：操作层不是 <a> 的 DOM 后代 → 点击不冒泡导航（11-29 根因修复）。
   const thumb = (
     <div className="border-base-content/10 relative overflow-hidden rounded-2xl border dark:border-white/10">
       <div
@@ -157,14 +161,38 @@ export function SkillCard({ skill, onEdit, onDelete, href }: SkillCardProps) {
           </Permission>
         ) : null}
       </div>
+
+      {/* 缩略图可点区 = 覆盖层 <Link>（11-29）：铺满缩略图但透明不可见。
+          **z-[25]**：高于徽章/统计条（z-20）与媒体圆标（z-10）——那些是纯展示
+          元素，指针命中它们时继续命中本层 → 缩略图任意处都可点；低于操作层
+          （z-30）——按钮在最上层，点击命中按钮本身而非本层。
+          覆盖层是 <a>，但**操作层不是它的后代**（兄弟节点）→ 按钮点击不冒泡
+          导航（把交互元素塞进 <a> 是 11-28 的 bug 根因）。 */}
+      {href ? (
+        <Link
+          to={href}
+          aria-label={skill.title}
+          className="absolute inset-0 z-[25] focus-visible:outline-none"
+        />
+      ) : null}
     </div>
   );
 
   // 标题行：标题在左，兼容 Agent 头像组在右
   const titleRow = (
     <div className="mt-1.5 flex h-6 items-center gap-2">
+      {/* 标题可点（11-29）：<Link> 放在 <h3> **内部**——<h3> 保持标题元素身份
+          （既有测试以 getByRole('heading', {level: 3}) 定位卡片标题），Link 内
+          只有纯文本 → 无交互子元素 → 无冒泡路径。头像组是 h3 的兄弟节点，
+          不在 Link 内（悬停仍可看 agent 全称）。 */}
       <h3 className="text-base-content/70 min-w-0 truncate text-[13px] font-medium tracking-[-0.01em]">
-        {skill.title}
+        {href ? (
+          <Link to={href} className="hover:underline">
+            {skill.title}
+          </Link>
+        ) : (
+          skill.title
+        )}
       </h3>
       {/* Agent 头像组（参考站同款）：16px 圆片 + 1px 描边 + **-ml-1 重叠**。
           内层容器不能加 gap——参考站内层 <span class="flex items-center">
@@ -202,21 +230,8 @@ export function SkillCard({ skill, onEdit, onDelete, href }: SkillCardProps) {
     // position:relative + z-index:auto（同样不建立上下文），小屏打开的 .drawer-side
     // （fixed, z-index:10）就会被卡片浮层（15/20/30）盖住，表现为内容穿透筛选面板。
     <article className="group relative isolate flex h-full min-w-0 flex-col transition-transform duration-300 focus-within:-translate-y-1 hover:-translate-y-1">
-      {href ? (
-        <Link
-          to={href}
-          className="flex min-w-0 flex-col focus-visible:outline-none"
-          aria-label={skill.title}
-        >
-          {thumb}
-          {titleRow}
-        </Link>
-      ) : (
-        <>
-          {thumb}
-          {titleRow}
-        </>
-      )}
+      {thumb}
+      {titleRow}
     </article>
   );
 }

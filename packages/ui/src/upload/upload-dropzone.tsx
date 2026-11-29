@@ -29,6 +29,16 @@ export interface UploadDropzoneProps {
   accept?: string;
   /** 大小上限 MB（前端预检；服务端仍有最终校验）。缺省 50 */
   maxSizeMB?: number;
+  /**
+   * 大小上限（字节，前端预检）——KB 粒度场景用这个（11-29）。
+   *
+   * **为什么需要字节级 prop**：`maxSizeMB` 是整数 MB 粒度，无法表达 100KB
+   * 这类小上限——写成 0.1MB 在 JS 里是 104857.6 字节，能算但提示文案会出现
+   * 「0.1MB」这种难读数值。字节级原语让上限与文案都能精确表达。
+   *
+   * 与 `maxSizeMB` 共存：两者都传时取**更严者**；只传其一则用其一。
+   */
+  maxSizeBytes?: number;
   /** 上传函数（调用方注入——返回含 url 的结果；抛错 = 失败展示 + 重试） */
   upload: (file: File) => Promise<{ url: string; name: string; size: number }>;
   /** 已上传文件列表（受控） */
@@ -40,6 +50,13 @@ export interface UploadDropzoneProps {
   hint?: ReactNode;
   /** 上传失败兜底文案前缀（具体错误取 upload 抛出的 message） */
   errorText?: ReactNode;
+  /**
+   * 超限提示文案（11-29）。**本包零 i18n 依赖**（文案全靠 props 传入），
+   * 故超限提示必须由调用方给——否则共享包会硬编码某一种语言。
+   *
+   * 形如 `{{name}}（{{size}}）超过上限 {{max}}`；未传时退化为中性英文提示。
+   */
+  tooLargeText?: string;
 }
 
 function kindOf(file: File): UploadedFile['kind'] {
@@ -58,18 +75,25 @@ export function UploadDropzone({
   multiple = false,
   accept,
   maxSizeMB = 50,
+  maxSizeBytes,
   upload,
   value = [],
   onChange,
   label,
   hint,
   errorText,
+  tooLargeText,
 }: UploadDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [uploadingName, setUploadingName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lastRejected = useRef<File | null>(null); // 失败重试目标
+
+  // 实际上限：maxSizeBytes 与 maxSizeMB*1MB 取更严者（两者都传时）
+  const limitBytes = maxSizeBytes
+    ? Math.min(maxSizeBytes, maxSizeMB * 1024 * 1024)
+    : maxSizeMB * 1024 * 1024;
 
   const emit = (files: UploadedFile[]) => {
     onChange?.(multiple ? [...value, ...files] : files.slice(-1));
@@ -82,8 +106,16 @@ export function UploadDropzone({
     // 逐个上传（顺序保证多文件 order 语义）；单文件模式取最后一个
     const queue = multiple ? list : list.slice(-1);
     for (const file of queue) {
-      if (file.size > maxSizeMB * 1024 * 1024) {
-        setError(`${file.name} > ${maxSizeMB}MB`);
+      if (file.size > limitBytes) {
+        // 前置拦截：不发请求（超限的请求会被网关挂起，用户等不到任何反馈）
+        setError(
+          tooLargeText
+            ? tooLargeText
+                .replace('{{name}}', file.name)
+                .replace('{{size}}', formatSize(file.size))
+                .replace('{{max}}', formatSize(limitBytes))
+            : `${file.name} (${formatSize(file.size)}) exceeds the ${formatSize(limitBytes)} limit`,
+        );
         continue;
       }
       setUploadingName(file.name);

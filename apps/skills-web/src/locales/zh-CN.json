@@ -149,9 +149,10 @@
       "package": "技能包",
       "upload": {
         "drop": "拖拽文件到此处，或点击选择",
-        "packageHint": "支持 .zip，最大 50MB",
-        "mediaHint": "支持图片 / 视频，可多选，最大 50MB",
-        "failed": "上传失败，请重试"
+        "packageHint": "支持 .zip，最大 {{size}}",
+        "mediaHint": "支持图片 / 视频，可多选，最大 {{size}}",
+        "failed": "上传失败，请重试",
+        "tooLarge": "{{name}}（{{size}}）超过上限 {{max}}，请压缩后再上传"
       },
       "tagsLabel": "标签",
       "tryOnlineUrl": "在线试用链接",

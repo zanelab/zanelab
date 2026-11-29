@@ -149,9 +149,10 @@
       "package": "Skill package",
       "upload": {
         "drop": "Drop files here, or click to choose",
-        "packageHint": ".zip up to 50MB",
-        "mediaHint": "Images / videos, multiple, up to 50MB",
-        "failed": "Upload failed, retry"
+        "packageHint": ".zip up to {{size}}",
+        "mediaHint": "Images / videos, multiple, up to {{size}}",
+        "failed": "Upload failed, retry",
+        "tooLarge": "{{name}} ({{size}}) exceeds the {{max}} limit — please compress it first"
       },
       "tagsLabel": "Tags",
       "tryOnlineUrl": "Try online URL",

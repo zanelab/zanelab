@@ -183,6 +183,14 @@ export function setupMicroApps() {
       get token() {
         return useAuthStore.getState().token;
       },
+      // Supabase publishable key（11-29 新增）：子应用的**裸 fetch** 场景
+      // （multipart 上传，见 skills-web api/upload.ts）绕过 props.http，也就
+      // 绕过了本应用拦截器链的 apikey 注入 → 缺 apikey 会被 Supabase 网关
+      // 以 401 MISSING_CREDENTIALS 拦截（请求到不了 Edge Function）。
+      // 宿主 axios 实例内部注入的 key 子应用看不到，需显式下发。
+      get apiKey() {
+        return appConfig.api.publishableKey;
+      },
       get permissions() {
         return useMenuStore.getState().permissions;
       },

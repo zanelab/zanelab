@@ -7,13 +7,21 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import i18n from '../../locales/i18n';
 import { setProps } from '../../props';
 import { App } from '../../App';
 import { MarketplacePage } from './marketplace';
 import { TRANSITION_MS } from './toolbar/category-menu';
+
+/** 路由探针：把当前 pathname 暴露到 DOM——「点击卡片按钮是否会导航」这类
+ *  断言需要观察路由状态，不能只看 DOM 有没有变化（按钮状态翻转与导航是
+ *  两件独立的事）。 */
+function LocationProbe() {
+  const { pathname } = useLocation();
+  return <span data-testid="route-probe">{pathname}</span>;
+}
 
 /** 表单弹窗定位（Modal 壳：aria-labelledby="skill-form-title" 的 h2 在
  *  div[role=dialog] 卡片内——closest 找 role=dialog 容器）。 */
@@ -1190,5 +1198,172 @@ describe('MarketplacePage —— 分类视图预置筛选', () => {
     });
     expect(screen.getByTestId('market-preset-value')).toBeInTheDocument();
     unmount();
+  });
+});
+
+// 卡片操作层与导航隔离（11-29 根因修复）。
+//
+// **回归锚点**：11-28 给卡片加详情页入口时，把含 4 个操作按钮的整块缩略图
+// 包进了 <Link>——按钮成为 <a> 的 DOM 后代，点击时合成事件冒泡至 Link，
+// 浏览器执行默认导航 → 喜欢/收藏/编辑/删除四个按钮全部失效且跳路由。
+// 修复 = 缩略图可点区改为「absolute inset-0 覆盖层 <Link>」，操作层是它的
+// **兄弟节点**（z 序高于覆盖层）→ 按钮不是任何 <a> 的后代，无冒泡路径。
+//
+// 本组用例断言「点击按钮后当前路径不变」——用探针组件读 useLocation 观察，
+// 不依赖 DOM 类名。
+describe('MarketplacePage —— 卡片操作层不触发导航（11-29）', () => {
+  /** 渲染页面 + 路由探针（探针把当前 pathname 暴露到 DOM 供断言）。 */
+  async function renderWithProbe() {
+    const utils = render(
+      <MemoryRouter initialEntries={['/']}>
+        <LocationProbe />
+        <App />
+      </MemoryRouter>,
+    );
+    await screen.findByText('14 个 Skills');
+    return utils;
+  }
+
+  it('点击「喜欢」：aria-pressed 翻转且路径不变', async () => {
+    const user = userEvent.setup();
+    await renderWithProbe();
+
+    const like = within(cards()[0]).getByRole('button', { name: /喜欢/ });
+    expect(like).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(like);
+
+    expect(like).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('route-probe')).toHaveTextContent('/');
+  });
+
+  it('点击「收藏」：aria-pressed 翻转且路径不变', async () => {
+    const user = userEvent.setup();
+    await renderWithProbe();
+
+    const bookmark = within(cards()[0]).getByRole('button', { name: /收藏/ });
+    await user.click(bookmark);
+
+    expect(bookmark).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('route-probe')).toHaveTextContent('/');
+  });
+
+  it('点击「编辑」：弹窗打开且路径不变', async () => {
+    const user = userEvent.setup();
+    await renderWithProbe();
+
+    await user.click(within(cards()[0]).getByRole('button', { name: /编辑/ }));
+
+    expect(
+      screen.getByRole('heading', { name: '编辑 Skill' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('route-probe')).toHaveTextContent('/');
+  });
+
+  it('点击「删除」：确认弹窗打开且路径不变', async () => {
+    const user = userEvent.setup();
+    await renderWithProbe();
+
+    await user.click(within(cards()[0]).getByRole('button', { name: /删除/ }));
+
+    expect(
+      screen.getByRole('heading', { name: '删除 Skill' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('route-probe')).toHaveTextContent('/');
+  });
+
+  it('点击缩略图覆盖层：导航到详情页（可点区未被操作层改动破坏）', async () => {
+    const user = userEvent.setup();
+    await renderWithProbe();
+
+    const card = cards()[0];
+    const title =
+      within(card).getByRole('heading', { level: 3 }).textContent ?? '';
+    // 覆盖层 Link 与标题 Link 同名（可访问名都是卡片标题）——按 DOM 位置区分：
+    // 覆盖层是缩略图容器的直接子元素（absolute inset-0），标题 Link 在 h3 内。
+    const overlay = card.querySelector<HTMLAnchorElement>('a.absolute.inset-0');
+    expect(overlay).not.toBeNull();
+    expect(overlay?.getAttribute('aria-label')).toBe(title);
+
+    await user.click(overlay!);
+
+    // 详情页路径（不是 '/'——注意 '/skill/1' 也含 '/'，不能用 not.toContain）
+    expect(screen.getByTestId('route-probe')).toHaveTextContent(
+      /^\/skill\/\d+$/,
+    );
+  });
+});
+
+// 上传大小上限的前端预检（11-29 B6/B9）：表单弹窗两处 UploadDropzone 均传
+// maxSizeBytes（= UPLOAD_MAX_BYTES，单一事实源 upload-limits.ts）。MSW mock
+// 后端不做大小校验 → 超限与否完全由前端预检决定，是干净的覆盖点：
+// 超限文件不发起请求（提示含文件名/实际大小/上限），上限内文件走真实上传链路。
+describe('MarketplacePage —— 表单弹窗上传大小预检（11-29）', () => {
+  afterEach(() => {
+    setProps({});
+    localStorage.removeItem('iam_token');
+  });
+
+  async function openFormDialog() {
+    const user = userEvent.setup();
+    setProps({ permissions: ['*'] });
+    localStorage.setItem('iam_token', 'mock-admin');
+    await renderPage();
+    await user.click(screen.getByRole('button', { name: '上传 skills' }));
+    return { user, dialog: formDialog() };
+  }
+
+  /** 向弹窗内第 n 个上传区（0=技能包，1=媒体）注入文件 */
+  async function injectFile(n: number, file: File) {
+    const dropzones = screen
+      .getAllByRole('button', { name: '拖拽文件到此处，或点击选择' })
+      .map((el) => el.parentElement!);
+    const input = within(dropzones[n])
+      .getByRole('button', {
+        hidden: true,
+      })
+      .parentElement!.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+  }
+
+  it('超限媒体文件（>100KB）→ 前端拦截：不发起请求，提示含文件名与上限', async () => {
+    const { dialog } = await openFormDialog();
+
+    const big = new File([new Uint8Array(938 * 1024)], 'demo.mp4', {
+      type: 'video/mp4',
+    });
+    await injectFile(1, big);
+
+    expect(
+      within(dialog).getByText(/demo\.mp4（938 KB）超过上限 100KB/),
+    ).toBeInTheDocument();
+    // 文件列表没有新增条目（未上传成功）
+    expect(within(dialog).queryByText('demo.mp4')).toBeNull();
+  });
+
+  it('上限内媒体文件（≤100KB）→ 走上传链路，文件条目出现', async () => {
+    const { dialog } = await openFormDialog();
+
+    const small = new File([new Uint8Array(50 * 1024)], 'small.mp4', {
+      type: 'video/mp4',
+    });
+    await injectFile(1, small);
+
+    await waitFor(() =>
+      expect(within(dialog).getByText('small.mp4')).toBeInTheDocument(),
+    );
+  });
+
+  it('技能包超限（>100KB）→ 同样被拦截', async () => {
+    const { dialog } = await openFormDialog();
+
+    const big = new File([new Uint8Array(300 * 1024)], 'pkg.zip', {
+      type: 'application/zip',
+    });
+    await injectFile(0, big);
+
+    expect(
+      within(dialog).getByText(/pkg\.zip（300 KB）超过上限 100KB/),
+    ).toBeInTheDocument();
   });
 });

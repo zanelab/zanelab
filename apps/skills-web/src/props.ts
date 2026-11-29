@@ -61,6 +61,24 @@ export interface SkillsProps {
   apiPrefix?: string;
   /** 宿主共享 http 通道（RequestClient 只读代理；结构与 iam props.ts 的 HostHttpClient 同形） */
   http?: HostHttpClient;
+  /**
+   * 宿主会话 token（11-29 新增消费）。
+   * **getter 语义**：宿主 register.ts 以 getter 下发（每次读 `useAuthStore.getState().token`），
+   * 本应用每次读 `getProps()` 取最新值——不做值快照。
+   *
+   * 用途：裸 fetch 场景（multipart 上传）必须自带 `Authorization` 头——该路径
+   * 绕过 `props.http`，也就绕过了宿主拦截器链的 token 注入（见 utils/request-headers.ts）。
+   */
+  token?: string;
+  /**
+   * Supabase publishable key（11-29 新增消费）。
+   * **getter 语义**：同 token，每次读最新值。
+   *
+   * 用途同上：裸 fetch 必须自带 `apikey` 头，否则被 Supabase 网关以
+   * 401 MISSING_CREDENTIALS 拦截（请求到不了 Edge Function）。
+   * 独立态（不经基座）无此字段 → 回落到 `.env` 的 `VITE_API_KEY`。
+   */
+  apiKey?: string;
   [key: string]: unknown;
 }
 

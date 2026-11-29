@@ -12,6 +12,7 @@ import { AGENT_LABEL, FILTER_GROUPS, type SkillItem } from '../data';
 import { skillsApi } from '../../../api/skills';
 import { uploadFile } from '../../../api/upload';
 import { TagInput } from './tag-input';
+import { UPLOAD_MAX_BYTES, UPLOAD_MAX_LABEL } from './upload-limits';
 import {
   formFromSkill,
   INITIAL_SKILL_FORM,
@@ -449,8 +450,14 @@ function PackageUpload({
     <UploadDropzone
       accept=".zip"
       label={t('skills.form.upload.drop')}
-      hint={t('skills.form.upload.packageHint')}
+      hint={t('skills.form.upload.packageHint', { size: UPLOAD_MAX_LABEL })}
       errorText={t('skills.form.upload.failed')}
+      tooLargeText={t('skills.form.upload.tooLarge', {
+        name: '{{name}}',
+        size: '{{size}}',
+        max: UPLOAD_MAX_LABEL,
+      })}
+      maxSizeBytes={UPLOAD_MAX_BYTES}
       upload={uploadFile}
       value={value}
       onChange={onChange}
@@ -480,8 +487,14 @@ function MediaUpload({
       multiple
       accept="image/*,video/*"
       label={t('skills.form.upload.drop')}
-      hint={t('skills.form.upload.mediaHint')}
+      hint={t('skills.form.upload.mediaHint', { size: UPLOAD_MAX_LABEL })}
       errorText={t('skills.form.upload.failed')}
+      tooLargeText={t('skills.form.upload.tooLarge', {
+        name: '{{name}}',
+        size: '{{size}}',
+        max: UPLOAD_MAX_LABEL,
+      })}
+      maxSizeBytes={UPLOAD_MAX_BYTES}
       upload={uploadFile}
       value={files}
       onChange={onChange}

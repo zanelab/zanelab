@@ -8,7 +8,7 @@
 //   POST /skills-upload   multipart/form-data，字段名 file
 //     → requirePermission('skills:skill:create' 或 'skills:skill:update'
 //       —— 两码任一持有即可上传（新建前无 update 场景）
-//     → 类型白名单（扩展名 + mime 双校验）+ 50MB 上限 → 1014
+//     → 类型白名单（扩展名 + mime 双校验）+ 100KB 上限 → 1014
 //     → service role 转存 Storage skill-assets/<yyyyMMdd>/<random>-<filename>
 //     → { url: <public URL> }
 //
@@ -31,7 +31,7 @@ const t: Record<string, Record<string, string>> = {
     invalidBody: '请求格式错误',
     fileRequired: '缺少上传文件（字段名 file）',
     typeNotAllowed: '不支持的文件类型',
-    tooLarge: '文件超过 50MB 上限',
+    tooLarge: '文件超过 100KB 上限',
     internalError: '服务器内部错误',
     unauthorized: '请先登录',
     forbidden: '没有执行此操作的权限',
@@ -41,7 +41,7 @@ const t: Record<string, Record<string, string>> = {
     invalidBody: 'Invalid request body',
     fileRequired: 'Missing file field (name: file)',
     typeNotAllowed: 'File type not allowed',
-    tooLarge: 'File exceeds the 50MB limit',
+    tooLarge: 'File exceeds the 100KB limit',
     internalError: 'Internal server error',
     unauthorized: 'Please sign in first',
     forbidden: 'You do not have permission to perform this action',
@@ -153,7 +153,21 @@ async function requireUploadPermission(
 // ==================== 校验 ====================
 
 const BUCKET = 'skill-assets';
-const MAX_SIZE = 50 * 1024 * 1024; // 50MB
+/**
+ * 大小上限（11-29：从 50MB 收紧到 100KB）。
+ *
+ * **为什么是 100KB**：Supabase **网关层**对请求体大小存在挂起行为——实测
+ * （直连云端 × 每档 10 次，命中即返回 401 = 请求成功抵达函数）：50KB/100KB
+ * 10/10 正常，150KB 9/10，250KB 4/10，600KB 起 0/10。挂起形态是「既不返回
+ * 也不报错」，用户界面永远转圈。与文件类型无关（1MB 的 zip/png/mp4 同样
+ * 挂起），与本函数实现无关（同时长 skills fn 稳定 5/5）。
+ *
+ * **注意**：本函数的 MAX_SIZE 实际是**第二道防线**——网关先于函数处理请求体，
+ * 超限的请求根本到不了这里（故前端预检才是真正生效的那道，见
+ * apps/skills-web/src/pages/marketplace/modal/upload-limits.ts）。两端口径
+ * 必须一致：放宽任一侧前需重跑实测矩阵。
+ */
+const MAX_SIZE = 100 * 1024; // 100KB
 
 /** 扩展名 → 允许的 mime 前缀（扩展名 + mime 双校验）。 */
 const ALLOWED: Record<string, string[]> = {

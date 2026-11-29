@@ -13,52 +13,30 @@
  * 独立态后续接真实登录时再按 iam 版补齐（届时刷新端点在 iam 域）。
  *
  * 业务层只 import 本模块的 get/post/put/del，无 props 分支。
+ *
+ * **头部取值的单一事实源**：`utils/request-headers.ts` 的 `buildRequestHeaders()`
+ * ——本文件的拦截器与裸 fetch 场景（multipart 上传，见 api/upload.ts）共用同一
+ * 份 apikey/token/lang 读取逻辑。11-29 修复：上传走裸 fetch 绕过了本文件的
+ * 拦截器链 → 缺 apikey → 网关 401 MISSING_CREDENTIALS（所有上传都失败）。
  */
 import { defaultResponseInterceptor, RequestClient } from '@zanelab/utils';
 import { getProps, type HostHttpClient } from '../props';
-
-/** 独立态本地会话 token key（与 iam 独立态 localStorage.iam_token 同名约定） */
-const STANDALONE_TOKEN_KEY = 'iam_token';
+import { buildRequestHeaders } from './request-headers';
 
 let localHttp: HostHttpClient | null = null;
-
-function readToken(): string | null {
-  try {
-    return localStorage.getItem(STANDALONE_TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-/** 独立态 apikey（.env VITE_API_KEY；与本地客户端请求拦截器同源，单点读取） */
-function readApiKey(): string | undefined {
-  return import.meta.env.VITE_API_KEY as string | undefined;
-}
 
 /** 独立态本地客户端（幂等）：解包 envelope + 语言头 + apikey + Bearer。 */
 function getLocalHttp(): HostHttpClient {
   if (localHttp) return localHttp;
-  const props = getProps();
   const client = new RequestClient({
     responseReturn: 'data',
   });
   client.addRequestInterceptor({
     fulfilled: (config) => {
-      // 语言对齐宿主/独立态偏好（子应用无本地语言真相源）。封装进 x-client-info
-      // （网关白名单内）：Accept-Language 显式 set 会进 CORS 预检 Request-Headers
-      // 被 Supabase 网关拒绝（iam 线上实测）；edge fn detectLang 解析 lang= 字段
-      const locale = (props.preferences?.locale as string) ?? 'zh-CN';
-      config.headers.set('x-client-info', `lang=${locale.replace('-', '_')}`);
-      // 独立态直连云 Supabase 时需 publishable key（.env 配了才注入；本地
-      // supabase start 无鉴权可不填）。集成态由宿主请求拦截器注入，不走此分支。
-      const apiKey = readApiKey();
-      if (apiKey) {
-        config.headers.set('apikey', apiKey);
-      }
-      // 独立态如有本地会话 token 一并注入（写操作的权限码校验数据源）
-      const token = readToken();
-      if (token) {
-        config.headers.set('Authorization', `Bearer ${token}`);
+      // 公共头与裸 fetch 场景同源（request-headers.ts）：语言头 + apikey + Bearer。
+      // 注意：拦截器路径下 Content-Type 由 axios 按 body 类型自行处理，不在此设。
+      for (const [key, value] of Object.entries(buildRequestHeaders())) {
+        config.headers.set(key, value);
       }
       return config;
     },
