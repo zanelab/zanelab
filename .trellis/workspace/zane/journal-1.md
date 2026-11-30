@@ -940,3 +940,34 @@ spec 沉淀。Phase 3.4 待用户确认后提交。
 ### Status
 
 [OK] **Implementation complete**（待 commit + 归档）
+
+## Session 32: 上传通道改直传 Storage（fn 签发 token）+ 上限放宽至 50MB —— 更正 11-29 的错误根因
+<!-- trellis-session: v=2 fp=11-30-skills-upload-direct-storage -->
+
+**Date**: 2026-11-30
+**Task**: 11-30-skills-upload-direct-storage
+**Branch**: `main`
+
+### Summary
+
+用户指出 11-29 把 MAX_SIZE 压到 100KB 对上传真实素材远远不够，要求参考 Supabase Storage 标准上传文档改上传接口。复测发现 **11-29 的根因判断是错的**：当时用 40s/60s 的 curl 超时做判据，分不清「服务端拒绝」与「本机上行慢」。真实根因是 Edge Function 的**请求体传输通道**在大 body 时吞吐塌陷——256KB 正常 2.4s 抵达，1MB 起 body 传完却零响应（http=000，无响应头），speed 从 111KB/s 塌到 8.6KB/s；而同样大小的文件走 Storage 直传（5MB/20MB/25MB）全部正常抵达。本机上行基线仅 130KB/s（10MB POST Cloudflare = 77s）——所谓「挂起」混入了带宽慢这一因素。**故修法是换通道而非缩上限。**
+
+用户决策：方案 A（fn 签发短时 token + 前端直传 Storage）、50MB 上限、孤儿对象不清理。实施：fn 新增 `POST /skills-upload/sign`（鉴权 + 元数据校验 + service role 签 token，用 Deno.env.get('SUPABASE_URL') 拼完整绝对直传 URL → 前端无需新增配置/代理规则）；前端 `uploadFile` 两段式（签发 → PUT 直传 → 回填），对外契约 `UploadResult` 不变；上限 100KB → 50MB（前后端同源）；新迁移 0006 给桶加 authenticated INSERT 策略（⚠️ 安全代价：登录用户可绕过 fn 直写桶，已获用户确认）；mock 覆盖新契约（signedUrl 是绝对 URL，不注册会真发到云端）；旧 multipart 端点保留作回退。
+
+关键查证（非推测）：service role 绕 RLS 故可签 upload token（storage-js 2.119.2 的 createSignedUploadUrl 要求 objects: insert）；Edge Function 运行时内置 SUPABASE_URL；Storage 直传 CORS 预检通过（allow-methods 含 PUT、allow-headers 含 content-type）。
+
+### Verification
+
+- skills-web 212/212（新增 upload.integration.test.ts 3 例跑真实 fetch + MSW 完整两段式；upload.test.ts 重写 13 例含「不再 multipart POST 文件体」回归断言）、ui 4/4、lint 干净、build 通过。
+- 浏览器实测（mock 态 dev :8090）：5MB mp4 上传成功（条目出现）；60MB 被前端拦截且提示含文件名/实际大小/上限，未入列表。
+- 本机不可做（需部署环境）：supabase CLI 二进制不可用（darwin-x64 无匹配包）、deno 未安装（改用临时 tsc + @types/deno 单检 fn，唯一错误是既有的 @ts-expect-error 假阳性）。**部署后必做**：supabase db push → functions deploy skills-upload → 登录后实测直传 + 验证 RLS 策略实际暴露面。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fcd1fb0` | feat(@zanelab/skills-web): 上传改走 Storage 直传（fn 签发 token）+ 上限放宽至 50MB |
+
+### Status
+
+[OK] **Implementation complete**（代码已提交；云端实测待部署）
