@@ -368,6 +368,7 @@ function toRowValues(input: SkillInput): Record<string, unknown> {
     generatesWith,
     usesTools,
     tryOnlineUrl,
+    packageUrl,
     reviewsCount,
     ...rest
   } = input;
@@ -384,8 +385,7 @@ function toRowValues(input: SkillInput): Record<string, unknown> {
   if (generatesWith !== undefined) out.generates_with = generatesWith;
   if (usesTools !== undefined) out.uses_tools = usesTools;
   if (tryOnlineUrl !== undefined) out.try_online_url = tryOnlineUrl;
-  if (reviewsCount !== undefined) out.reviews_count = reviewsCount;
-  if (input.packageUrl !== undefined) out.package_url = input.packageUrl;
+  if (packageUrl !== undefined) out.package_url = packageUrl;
   return out;
 }
 
