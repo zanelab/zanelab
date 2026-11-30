@@ -10,9 +10,13 @@ import { UploadDropzone, type UploadedFile } from './upload-dropzone';
 
 /*
  * 超限预检（11-29）：文件超过上限时**不发请求**——直接展示含文件名、
- * 实际大小与上限的提示。此前提示是 `${name} > ${max}MB`，且无字节级上限
- * （100KB 场景无法表达）；超限的请求会被网关挂起（不返回也不报错），
- * 前置拦截是唯一能给用户确定反馈的层。
+ * 实际大小与上限的提示。此前提示是 `${name} > ${max}MB`，且无字节级上限；
+ * 超限的请求会被网关挂起（不返回也不报错），前置拦截是唯一能给用户确定
+ * 反馈的层。
+ *
+ * 注：本组用例显式传 `maxSizeBytes: 100 * 1024`（**与项目上限无关**）——
+ * 测的是组件的**字节级上限行为**，不是 skills-web 的 50MB 上限（后者在
+ * skills-web 侧测）。
  *
  * 注：本包此前无测试基建，本次按 @zanelab/utils 同款补齐（vitest + jsdom
  * + @testing-library/react），仅覆盖 UploadDropzone。
