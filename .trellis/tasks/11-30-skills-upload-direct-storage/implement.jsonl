@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/frontend/http-api-guidelines.md", "reason": "裸 fetch 三头契约 + Supabase 网关鉴权 + edge fn 写路径约定——本任务改上传通道必读（头装配、envelope 语义、错误码）"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "UploadDropzone 前端预检契约（maxSizeBytes/tooLargeText）+ 组件规范——本任务改上限与提示文案"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "测试策略与评审清单——本任务新增 fn 端点/前端两段式/单测，需符合质量规范"}
+{"file": ".trellis/spec/frontend/env-config-guidelines.md", "reason": "配置分层约定——本任务涉及 fn 运行时 SUPABASE_URL 与前端 URL 来源的边界"}

@@ -1,0 +1,3 @@
+{"file": ".trellis/spec/frontend/http-api-guidelines.md", "reason": "校验直传请求头（apikey/Authorization/x-client-info）与 envelope/错误码语义符合规范，且 Content-Type 不误设"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "校验 UploadDropzone 超限预检行为与提示文案契约未被破坏"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "校验测试覆盖（签发段/直传段/失败分支/回归断言）与 lint/test/build 全绿"}
