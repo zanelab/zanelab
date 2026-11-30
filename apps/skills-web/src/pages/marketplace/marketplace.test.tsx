@@ -1294,11 +1294,12 @@ describe('MarketplacePage —— 卡片操作层不触发导航（11-29）', () 
   });
 });
 
-// 上传大小上限的前端预检（11-29 B6/B9）：表单弹窗两处 UploadDropzone 均传
-// maxSizeBytes（= UPLOAD_MAX_BYTES，单一事实源 upload-limits.ts）。MSW mock
-// 后端不做大小校验 → 超限与否完全由前端预检决定，是干净的覆盖点：
-// 超限文件不发起请求（提示含文件名/实际大小/上限），上限内文件走真实上传链路。
-describe('MarketplacePage —— 表单弹窗上传大小预检（11-29）', () => {
+// 上传大小上限的前端预检（11-29 建；11-30 上限 100KB → 50MB）：表单弹窗两处
+// UploadDropzone 均传 maxSizeBytes（= UPLOAD_MAX_BYTES，单一事实源
+// upload-limits.ts）。MSW mock 后端不做大小校验 → 超限与否完全由前端预检决定，
+// 是干净的覆盖点：超限文件不发起请求（提示含文件名/实际大小/上限），上限内文件
+// 走真实上传链路（签发 → 直传）。
+describe('MarketplacePage —— 表单弹窗上传大小预检（11-30）', () => {
   afterEach(() => {
     setProps({});
     localStorage.removeItem('iam_token');
@@ -1326,27 +1327,36 @@ describe('MarketplacePage —— 表单弹窗上传大小预检（11-29）', () 
     fireEvent.change(input, { target: { files: [file] } });
   }
 
-  it('超限媒体文件（>100KB）→ 前端拦截：不发起请求，提示含文件名与上限', async () => {
+  /**
+   * 造一个「体积 N MB」的文件对象。
+   *
+   * **不真分配内存**：50MB 上限下要测超限需造 >50MB 的 Uint8Array，逐个分配
+   * 会让测试内存飙到几百 MB。File 的 `size` 是只读属性，用 defineProperty 覆写
+   * 即可（预检只读 size，不读内容）。
+   */
+  function fileOfSizeMb(name: string, sizeMb: number, type: string): File {
+    const file = new File([new Uint8Array(1)], name, { type });
+    Object.defineProperty(file, 'size', { value: sizeMb * 1024 * 1024 });
+    return file;
+  }
+
+  it('超限媒体文件（>50MB）→ 前端拦截：不发起请求，提示含文件名与上限', async () => {
     const { dialog } = await openFormDialog();
 
-    const big = new File([new Uint8Array(938 * 1024)], 'demo.mp4', {
-      type: 'video/mp4',
-    });
+    const big = fileOfSizeMb('demo.mp4', 60, 'video/mp4');
     await injectFile(1, big);
 
     expect(
-      within(dialog).getByText(/demo\.mp4（938 KB）超过上限 100KB/),
+      within(dialog).getByText(/demo\.mp4（60\.0 MB）超过上限 50MB/),
     ).toBeInTheDocument();
     // 文件列表没有新增条目（未上传成功）
     expect(within(dialog).queryByText('demo.mp4')).toBeNull();
   });
 
-  it('上限内媒体文件（≤100KB）→ 走上传链路，文件条目出现', async () => {
+  it('上限内媒体文件（≤50MB）→ 走上传链路，文件条目出现', async () => {
     const { dialog } = await openFormDialog();
 
-    const small = new File([new Uint8Array(50 * 1024)], 'small.mp4', {
-      type: 'video/mp4',
-    });
+    const small = fileOfSizeMb('small.mp4', 5, 'video/mp4');
     await injectFile(1, small);
 
     await waitFor(() =>
@@ -1354,16 +1364,14 @@ describe('MarketplacePage —— 表单弹窗上传大小预检（11-29）', () 
     );
   });
 
-  it('技能包超限（>100KB）→ 同样被拦截', async () => {
+  it('技能包超限（>50MB）→ 同样被拦截', async () => {
     const { dialog } = await openFormDialog();
 
-    const big = new File([new Uint8Array(300 * 1024)], 'pkg.zip', {
-      type: 'application/zip',
-    });
+    const big = fileOfSizeMb('pkg.zip', 80, 'application/zip');
     await injectFile(0, big);
 
     expect(
-      within(dialog).getByText(/pkg\.zip（300 KB）超过上限 100KB/),
+      within(dialog).getByText(/pkg\.zip（80\.0 MB）超过上限 50MB/),
     ).toBeInTheDocument();
   });
 });

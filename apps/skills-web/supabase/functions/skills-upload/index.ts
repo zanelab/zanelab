@@ -1,19 +1,34 @@
-// skills-upload: Edge Function — 技能资源上传（multipart → Storage → 公开 URL）
+// skills-upload: Edge Function — 技能资源上传
 //
 // 任务 11-25-skills-form-upload：技能包（单文件 zip）与效果展示（多文件
 // 图片/视频）的上传端点。骨架（envelope/鉴权/CORS）复制自 functions/skills
 // （同款 requirePermission 模式，来源注释见彼处）。
 //
 // 契约：
-//   POST /skills-upload   multipart/form-data，字段名 file
+//   POST /skills-upload        multipart/form-data，字段名 file
 //     → requirePermission('skills:skill:create' 或 'skills:skill:update'
 //       —— 两码任一持有即可上传（新建前无 update 场景）
-//     → 类型白名单（扩展名 + mime 双校验）+ 100KB 上限 → 1014
+//     → 类型白名单（扩展名 + mime 双校验）+ 50MB 上限 → 1014
 //     → service role 转存 Storage skill-assets/<yyyyMMdd>/<random>-<filename>
 //     → { url: <public URL> }
 //
-// 为什么走 fn 转存而非前端直传 Storage：写权限收敛在 fn（publishable key
-// 直写桶需放行 storage 写策略，攻击面大）；fn 侧可校验类型/大小。
+//   POST /skills-upload/sign   JSON 元数据（**不含文件 body**）
+//     → 同款鉴权 + 同款类型/大小校验（按元数据判定）
+//     → service role 签发 Storage upload token
+//     → { path, token, signedUrl, url }
+//
+// 为什么新增 /sign（任务 11-30-skills-upload-direct-storage）：实测 fn 的**请求体
+// 传输通道**在大 body 时吞吐塌陷——256KB 正常 2.4s 抵达，1MB 起 body 传完却
+// 零响应（http=000，连响应头都没有），speed 从 111KB/s 掉到 8.6KB/s；而同样
+// 大小的文件走 Storage 直传通道（5MB/20MB/25MB）均正常抵达。瓶颈在 fn 通道，
+// 不在网关整体。
+//
+// /sign 的设计要点：**签发请求体积极小**（只传 name/size/type），天然避开大
+// body 通道；文件本体走 Storage 直传，不经过 fn。写权限仍由本 fn 控制
+// （类型白名单/大小/权限码都在签发阶段校验），代价是桶需一条 authenticated
+// INSERT 策略（见 migrations/0006_storage_insert_policy.sql）。
+//
+// 旧 multipart 端点保留未动，作为过渡期回退路径。
 // @ts-expect-error jsr module — resolved by Deno runtime
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 
@@ -31,7 +46,7 @@ const t: Record<string, Record<string, string>> = {
     invalidBody: '请求格式错误',
     fileRequired: '缺少上传文件（字段名 file）',
     typeNotAllowed: '不支持的文件类型',
-    tooLarge: '文件超过 100KB 上限',
+    tooLarge: '文件超过 50MB 上限',
     internalError: '服务器内部错误',
     unauthorized: '请先登录',
     forbidden: '没有执行此操作的权限',
@@ -41,7 +56,7 @@ const t: Record<string, Record<string, string>> = {
     invalidBody: 'Invalid request body',
     fileRequired: 'Missing file field (name: file)',
     typeNotAllowed: 'File type not allowed',
-    tooLarge: 'File exceeds the 100KB limit',
+    tooLarge: 'File exceeds the 50MB limit',
     internalError: 'Internal server error',
     unauthorized: 'Please sign in first',
     forbidden: 'You do not have permission to perform this action',
@@ -68,8 +83,11 @@ function detectLang(req: Request): string {
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
+  // x-client-info 在白名单内——语言头靠它传（11-29 起前端必发；平台网关会
+  // 覆盖这组头，但本地 `supabase functions serve` 用的是 fn 自设的这组，
+  // 漏了它本地跨域预检会失败）。
   'Access-Control-Allow-Headers':
-    'authorization, apikey, content-type, accept-language',
+    'authorization, apikey, content-type, x-client-info, accept-language',
   'Access-Control-Allow-Methods': 'GET, PUT, POST, PATCH, DELETE, OPTIONS',
 };
 
@@ -154,20 +172,27 @@ async function requireUploadPermission(
 
 const BUCKET = 'skill-assets';
 /**
- * 大小上限（11-29：从 50MB 收紧到 100KB）。
+ * 大小上限（11-30：100KB → 50MB）。
  *
- * **为什么是 100KB**：Supabase **网关层**对请求体大小存在挂起行为——实测
- * （直连云端 × 每档 10 次，命中即返回 401 = 请求成功抵达函数）：50KB/100KB
- * 10/10 正常，150KB 9/10，250KB 4/10，600KB 起 0/10。挂起形态是「既不返回
- * 也不报错」，用户界面永远转圈。与文件类型无关（1MB 的 zip/png/mp4 同样
- * 挂起），与本函数实现无关（同时长 skills fn 稳定 5/5）。
+ * **为什么是 50MB**：Supabase **Storage 单文件硬上限**就是 50MB —— 取该上限，
+ * 不再人为收紧。
  *
- * **注意**：本函数的 MAX_SIZE 实际是**第二道防线**——网关先于函数处理请求体，
- * 超限的请求根本到不了这里（故前端预检才是真正生效的那道，见
- * apps/skills-web/src/pages/marketplace/modal/upload-limits.ts）。两端口径
- * 必须一致：放宽任一侧前需重跑实测矩阵。
+ * **更正 11-29 的错误结论**：11-29 记录「网关对 >150KB 请求体挂起」，据此把
+ * 上限压到 100KB。复测（2026-11-30）证明该判断不成立——当时的 curl 超时
+ * （40s/60s）不足以区分「服务端拒绝」与「本机上行慢」。真实根因是 **fn 的
+ * 请求体传输通道**在大 body 时吞吐塌陷（256KB 正常 2.4s 抵达；1MB 起 body
+ * 传完却零响应，speed 从 111KB/s 掉到 8.6KB/s），而同样大小的文件走 Storage
+ * 直传通道（5MB/20MB/25MB）均正常抵达。**瓶颈在 fn 通道，不在网关整体，
+ * 也不是文件大小限制。**
+ *
+ * 因此真正的修法是「/sign 签发 + 前端直传 Storage」（见文件头注释），
+ * 而非缩小上限。旧 multipart 端点受 fn 通道限制，大文件仍会失败——它是
+ * 过渡期回退路径，仅对小文件有意义。
+ *
+ * 与前端同源：apps/skills-web/src/pages/marketplace/modal/upload-limits.ts
+ * 的 UPLOAD_MAX_BYTES（前端预检的真正生效点）。两处改一侧必须同步另一侧。
  */
-const MAX_SIZE = 100 * 1024; // 100KB
+const MAX_SIZE = 50 * 1024 * 1024; // 50MB = Supabase Storage 单文件硬上限
 
 /** 扩展名 → 允许的 mime 前缀（扩展名 + mime 双校验）。 */
 const ALLOWED: Record<string, string[]> = {
@@ -185,14 +210,33 @@ const ALLOWED: Record<string, string[]> = {
   webm: ['video/webm'],
 };
 
-function validateFile(file: File): string | null {
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+/**
+ * 类型 + 大小校验（**基于元数据**，不依赖文件本体）。
+ *
+ * 抽成本函数的原因：multipart 端点拿到的是 File 对象，/sign 端点只有
+ * name/size/type 三元组——两者共用同一套判定规则，避免两处漂移。
+ */
+function validateMeta(meta: {
+  name: string;
+  size: number;
+  type: string;
+}): string | null {
+  const ext = meta.name.split('.').pop()?.toLowerCase() ?? '';
   if (!(ext in ALLOWED)) return 'typeNotAllowed';
-  if (!ALLOWED[ext].includes(file.type) && file.type !== '') {
+  if (!ALLOWED[ext].includes(meta.type) && meta.type !== '') {
     return 'typeNotAllowed';
   }
-  if (file.size > MAX_SIZE) return 'tooLarge';
+  if (meta.size > MAX_SIZE) return 'tooLarge';
   return null;
+}
+
+/** multipart 端点的文件校验（转调元数据校验）。 */
+function validateFile(file: File): string | null {
+  return validateMeta({
+    name: file.name,
+    size: file.size,
+    type: file.type,
+  });
 }
 
 /** Storage 对象路径：<yyyyMMdd>/<random>-<filename>（日期分桶便于清理）。 */
@@ -201,6 +245,83 @@ function objectPath(filename: string): string {
   const rand = crypto.randomUUID().slice(0, 8);
   const safe = filename.replace(/[^\w.\-]+/g, '_');
   return `${day}/${rand}-${safe}`;
+}
+
+/**
+ * Supabase 项目基址（如 https://<ref>.supabase.co）。
+ *
+ * Edge Function 运行时由平台注入该环境变量（Supabase 默认 secrets 列表含
+ * SUPABASE_URL / SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY 等；本项目
+ * iam fn 亦用同款 `Deno.env.get('SUPABASE_URL')`）。
+ *
+ * **为什么 fn 需要它**：/sign 要返回**完整的绝对直传 URL**——前端只知道同源
+ * 相对路径（/functions/v1/...，dev 靠 vite proxy、生产靠部署侧同源转发），
+ * 并不知道 Supabase 项目 URL。若让前端自己拼，就得新增前端配置项 + dev
+ * proxy 的 /storage/v1 规则 + 生产转发规则三处联动（且 vite.config.ts 按
+ * 项目约定是用户本地文件，无法单方面改）。让 fn 返回完整 URL 可完全绕开。
+ */
+function projectUrl(): string | null {
+  const url = Deno.env.get('SUPABASE_URL');
+  return url ? url.replace(/\/$/, '') : null;
+}
+
+/**
+ * /sign 端点：校验元数据 + 签发 Storage upload token（**不接收文件 body**）。
+ *
+ * 返回 { path, token, signedUrl, url }：
+ * - path：对象路径（fn 生成，不可预测）
+ * - token / signedUrl：Storage 上传凭证（前端 PUT 到 signedUrl 即可直传）
+ * - url：公开访问 URL（前端回填表单用）
+ */
+async function signUpload(
+  ctx: { supabaseAdmin: SupabaseClient },
+  lang: string,
+  meta: { name: string; size: number; type: string },
+): Promise<Response> {
+  const invalid = validateMeta(meta);
+  if (invalid) return error(lang, 1014, invalid);
+
+  const base = projectUrl();
+  if (!base) {
+    // 缺 SUPABASE_URL → 无法构造直传 URL。明确报错，不静默降级成相对 URL
+    // （前端无法据此拼出 Storage 端点）。
+    console.error('[skills-upload] SUPABASE_URL env missing');
+    return error(lang, 500, 'internalError');
+  }
+
+  const path = objectPath(meta.name);
+  const { data, error: signErr } = await ctx.supabaseAdmin.storage
+    .from(BUCKET)
+    .createSignedUploadUrl(path);
+  if (signErr || !data?.token) {
+    console.error('[skills-upload] sign failed:', signErr?.message);
+    return error(lang, 500, 'internalError');
+  }
+
+  return json(lang, {
+    path,
+    token: data.token,
+    signedUrl: data.signedUrl,
+    url: `${base}/storage/v1/object/${BUCKET}/${path}`,
+  });
+}
+
+/** 解析 /sign 的 JSON 请求体（体积极小——这正是该端点存在的意义）。 */
+async function readSignBody(req: Request): Promise<{
+  name: string;
+  size: number;
+  type: string;
+} | null> {
+  try {
+    const body = await req.json();
+    const name = typeof body?.name === 'string' ? body.name : '';
+    const size = typeof body?.size === 'number' ? body.size : -1;
+    const type = typeof body?.type === 'string' ? body.type : '';
+    if (!name || size < 0) return null;
+    return { name, size, type };
+  } catch {
+    return null;
+  }
 }
 
 export default {
@@ -215,12 +336,20 @@ export default {
       }
 
       const lang = detectLang(req);
+      const isSign = new URL(req.url).pathname.endsWith('/sign');
 
       try {
         if (req.method !== 'POST') return error(lang, 404, 'invalidBody', 404);
 
         const auth = await requireUploadPermission(ctx, req, lang);
         if (auth instanceof Response) return auth;
+
+        // /sign：只收元数据（体积极小，绕开 fn 大 body 通道的瓶颈）
+        if (isSign) {
+          const meta = await readSignBody(req);
+          if (!meta) return error(lang, 1001, 'invalidBody');
+          return await signUpload(ctx, lang, meta);
+        }
 
         let form: FormData;
         try {

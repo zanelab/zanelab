@@ -86,6 +86,11 @@ window.__http = httpProxy;
 
 ### multipart 裸 fetch：三头必须自带 + Content-Type 必须不设（2026-11-29 沉淀）
 
+> ⚠️ **适用性（11-30 更新）**：本节讲的是「**multipart FormData** 裸 fetch」的头部规则。
+> 文件类上传已改为两段式直传 Storage（见下一节）——multipart 只在**过渡期回退路径**
+> 与**非文件类的 multipart** 场景仍适用。新代码优先走两段式。
+
+
 **症状**：skills-web 表单上传（multipart）所有大小文件都失败——网关 `401 MISSING_CREDENTIALS`，请求到不了 Edge Function。
 
 **根因**：multipart 上传走裸 `fetch`（`FormData` 的 Content-Type 必须由浏览器生成，axios 层解包拦截器收益不抵 boundary 处理复杂度）——裸 fetch **绕过 `props.http` 与本地 RequestClient 的拦截器链**，apikey / Authorization / x-client-info 三者全由那条链注入，绕过后一个都带不上。之前只登记了 apikey 一个头，实际是三个。
@@ -108,6 +113,49 @@ fetch(url, { method: 'POST', body: form, headers: buildRequestHeaders(),
 - **宿主 props 需显式下发 `apiKey`/`token` getter**（portal `micro/register.ts`）：宿主 axios 实例内部注入的 key 子应用看不到；getter 语义（每次读最新值），子应用 `getProps()` 每次取值不快照。
 - **错误分类**：服务端 envelope `msg` 透传（「请先登录」/「没有权限」可诊断），网络异常与超时（AbortError）分文案，不压成笼统「上传失败」。
 - **测试锚点**：mock fetch 记录 `init.headers`，断言三头齐全、`Content-Type` 未手动设置、白名单外无头、超时路径抛明确超时错误（`upload.test.ts`）。
+
+### 文件类上传走 Storage 直传，不把文件 body 发给 Edge Function（2026-11-30 沉淀）
+
+**症状**：给 Edge Function 传大文件 body → 请求**永远不返回**（浏览器一直转圈，无错误）。2026-11-29 曾误判为「网关对 >150KB 挂起」，据此把上传上限压到 100KB（见下方「更正」）。
+
+**实测数据**（同机同网、publishable key 直连云端；2026-11-30）：
+
+| 请求体 | 通道 | 结果 |
+|---|---|---|
+| 256KB | Edge Function | 2.4s 抵达（401 = 抵达 fn） |
+| 1MB | Edge Function | 121s 传完 body 但**零响应**（http=000，连响应头都没有）；speed 从 111KB/s 塌到 **8.6KB/s** |
+| 1MB | Edge Function × 3（multipart 与 raw binary 各测） | 3/3 稳定挂起 |
+| 5MB / 20MB / 25MB | **Storage 直传** | 30s / 123s / 140s **全部抵达**（RLS 拒绝证明 body 完整送达） |
+
+本机上行基线仅 130KB/s（10MB POST Cloudflare = 77s）——所谓「挂起」里混入了本机带宽慢这一因素。**结论：瓶颈在 fn 的请求体传输通道（吞吐塌陷 + 不返回响应），不在 Supabase 网关整体，也不是文件大小限制。**
+
+> **更正 11-29 的错误结论**：11-29 记录「网关对 >150KB 挂起，100KB 是 10/10 可靠的最大档位」并据此收紧上限——**该结论不成立**（超时判据选错 + 样本量小）。**放宽/收紧上限前，先分清「服务端拒绝」与「本机上行慢」**：用**长超时**（≥ 文件大小 ÷ 实测上行带宽 × 2）复测，并看 `curl` 的 `speed_upload` 与响应体（RLS 拒绝 / 401 = body 完整送达 = 通道没问题）。
+
+**契约**（skills-web 参考实现 `src/api/upload.ts` + fn 的 `/skills-upload/sign` 端点）——**两段式**：
+
+```ts
+// ① 签发：只传元数据（体积极小，天然避开大 body 通道）
+POST /functions/v1/skills-upload/sign     body: { name, size, type }
+//   头：buildRequestHeaders()（apikey / Authorization / x-client-info）
+//   → { code: 0, data: { path, token, signedUrl, url }, msg }
+//     fn 侧：鉴权 + 权限码 + 类型/大小校验 + service role 签发 upload token
+
+// ② 直传：文件本体给 Storage，不经 fn
+PUT {signedUrl}                            body: file
+//   头：只 Content-Type（= file.type）；**不带** Authorization（token 自身即凭证）
+//   → 200 成功
+```
+
+**要点**：
+
+- **对外契约不变**：`uploadFile(file)` 仍返回 `{ url, name, size }`，上层组件零改动。
+- **fn 返回完整绝对直传 URL**：Edge Function 运行时内置 `SUPABASE_URL` 环境变量 → fn 能拼出 `https://<ref>.supabase.co/storage/v1/object/...`。**前端不需要知道项目 URL**——否则要新增前端配置项 + dev proxy 的 `/storage/v1` 规则 + 生产转发规则三处联动（且 `vite.config.ts` 按项目约定是用户本地文件，无法单方面改）。
+- **权限模型**：写权限仍由 fn 控制（类型白名单 / 大小 / 权限码都在签发阶段校验），代价是桶需一条 RLS INSERT 策略（如 `for insert to authenticated with check (bucket_id = '...')`）。**这是真实的安全代价**：登录用户可绕过 fn 直接写桶 → 类型/大小校验可被跳过。路径不可预测 + `upsert=false` 是缓解，不消除。
+- **上传上限 = Supabase Storage 单文件硬上限（50MB）**，不再人为收紧。**前后端同源**（前端 `upload-limits.ts` + fn `MAX_SIZE`），改一侧必须同步另一侧。
+- **直传段超时窗口远大于签发段**（10 分钟 vs 30s）：直传的是文件本体（最大 50MB），慢网络下需数分钟——用签发段的超时会把正常大文件误杀成超时错误。
+- **mock 必须覆盖直传端点**：fn 返回的 `signedUrl` 是指向云 Supabase 的**绝对 URL**；MSW 的 `onUnhandledRequest: 'bypass'`（browser）/ `'error'`（node test）会让未注册 handler 的请求真发出去或直接报错 → mock 侧须注册 `http.put('https://*.supabase.co/storage/v1/object/upload/sign/:bucket/*')`。
+
+**测试锚点**：`upload.test.ts`（逐段断言头/方法/body + 回归断言「不再向 multipart 端点 POST 文件体」）+ `upload.integration.test.ts`（真实 fetch + MSW 跑完整两段式，验 fn 契约与 mock 契约能对上）。
 
 ## Supabase edge fn 写路径：camel→snake 列映射（2026-11-23 沉淀）
 
@@ -213,3 +261,5 @@ create table public.skills_i18n (
 - 在拦截器里直接操作 React/组件库弹窗（用 notify 帮助模块），或把刷新失败静默掉。
 - 子应用业务层裸用 `props.http` / 散落 props 判空分支（props 消费收敛在 `src/utils/http.ts` 兼容层）。
 - 手写裸 `fetch` 调 Supabase 端点不带 `apikey`（网关 401 MISSING_CREDENTIALS，请求到不了函数）；或把网关 401（`source:@supabase/server`，配置错误）当会话失效处理（触发登出）。**裸 fetch（multipart）要补全三头**（apikey/Authorization/x-client-info，见上文 2026-11-29 节）且**不设 Content-Type**。
+- **把大文件 body 发给 Edge Function**——fn 的请求体通道在大 body 时吞吐塌陷且不返回响应（实测 1MB 起零响应，见上文 2026-11-30 节）。文件类上传走「fn 签发 token + 前端直传 Storage」两段式。
+- **据「短超时复测」给上传上限定档**——curl 超时（40s/60s）分不清「服务端拒绝」与「本机上行慢」。定档前用长超时复测，并看 `speed_upload` 与响应体（RLS 拒绝/401 = body 完整送达 = 通道没问题）。
